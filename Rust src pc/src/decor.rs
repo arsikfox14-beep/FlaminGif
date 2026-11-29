@@ -10,6 +10,73 @@ fn rot(p: Vec2, angle: f32) -> Vec2 {
     Vec2::new(p.x * c - p.y * s, p.x * s + p.y * c)
 }
 
+fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
+    let t = t.clamp(0.0, 1.0);
+    Color32::from_rgba_unmultiplied(
+        (a.r() as f32 + (b.r() as f32 - a.r() as f32) * t) as u8,
+        (a.g() as f32 + (b.g() as f32 - a.g() as f32) * t) as u8,
+        (a.b() as f32 + (b.b() as f32 - a.b() as f32) * t) as u8,
+        (a.a() as f32 + (b.a() as f32 - a.a() as f32) * t) as u8,
+    )
+}
+
+/// Заливает скруглённый прямоугольник плавным градиентом. Обычный
+/// прямоугольный mesh оставлял острые углы поверх скругления и выглядел
+/// грязно на маленькой иконке.
+fn gradient_round_shape(
+    painter: &egui::Painter,
+    rect: Rect,
+    radius: f32,
+    top_left: Color32,
+    top_right: Color32,
+    bottom_right: Color32,
+    bottom_left: Color32,
+) {
+    if rect.width() <= 0.0 || rect.height() <= 0.0 {
+        return;
+    }
+    let radius = radius.min(rect.width() * 0.5).min(rect.height() * 0.5);
+    let mut points = Vec::with_capacity(28);
+    let corners = [
+        (Pos2::new(rect.left() + radius, rect.top() + radius), std::f32::consts::PI, 1.5 * std::f32::consts::PI),
+        (Pos2::new(rect.right() - radius, rect.top() + radius), 1.5 * std::f32::consts::PI, 2.0 * std::f32::consts::PI),
+        (Pos2::new(rect.right() - radius, rect.bottom() - radius), 0.0, 0.5 * std::f32::consts::PI),
+        (Pos2::new(rect.left() + radius, rect.bottom() - radius), 0.5 * std::f32::consts::PI, std::f32::consts::PI),
+    ];
+    const SEGMENTS: usize = 6;
+    for (center, start, end) in corners {
+        for i in 0..=SEGMENTS {
+            let t = i as f32 / SEGMENTS as f32;
+            let angle = start + (end - start) * t;
+            points.push(center + Vec2::new(angle.cos(), angle.sin()) * radius);
+        }
+    }
+
+    let color_at = |pos: Pos2| {
+        let tx = ((pos.x - rect.left()) / rect.width()).clamp(0.0, 1.0);
+        let ty = ((pos.y - rect.top()) / rect.height()).clamp(0.0, 1.0);
+        mix(
+            mix(top_left, top_right, tx),
+            mix(bottom_left, bottom_right, tx),
+            ty,
+        )
+    };
+
+    let mut mesh = egui::Mesh::default();
+    mesh.colored_vertex(rect.center(), color_at(rect.center()));
+    for point in &points {
+        mesh.colored_vertex(*point, color_at(*point));
+    }
+    for i in 0..points.len() {
+        mesh.add_triangle(
+            0,
+            1 + i as u32,
+            1 + ((i + 1) % points.len()) as u32,
+        );
+    }
+    painter.add(egui::Shape::mesh(mesh));
+}
+
 pub fn gradient_bar(painter: &egui::Painter, rect: Rect, colors: &[Color32]) {
     if colors.is_empty() {
         return;
@@ -566,22 +633,24 @@ pub fn draw_card(painter: &egui::Painter, card: Rect, theme: ThemeKind, p: &Pale
 
 pub fn draw_logo(painter: &egui::Painter, rect: Rect, theme: ThemeKind, p: &Palette) {
     let r = rect.shrink(1.0);
+    let radius = 10.0;
     let badge = if theme == ThemeKind::Halloween {
         p.card2
     } else {
         p.accent
     };
-    painter.rect_filled(r, 10.0, badge);
     if theme == ThemeKind::Gta6 {
-        let inner = r.shrink(3.0);
-        let mut mesh = egui::Mesh::default();
-        mesh.colored_vertex(inner.left_top(), Color32::from_rgb(96, 92, 240));
-        mesh.colored_vertex(inner.right_top(), Color32::from_rgb(255, 79, 163));
-        mesh.colored_vertex(inner.right_bottom(), Color32::from_rgb(255, 158, 66));
-        mesh.colored_vertex(inner.left_bottom(), Color32::from_rgb(150, 48, 245));
-        mesh.add_triangle(0, 1, 2);
-        mesh.add_triangle(0, 2, 3);
-        painter.add(egui::Shape::mesh(mesh));
+        gradient_round_shape(
+            painter,
+            r,
+            radius,
+            Color32::from_rgb(96, 92, 240),
+            Color32::from_rgb(255, 79, 163),
+            Color32::from_rgb(255, 158, 66),
+            Color32::from_rgb(150, 48, 245),
+        );
+    } else {
+        painter.rect_filled(r, radius, badge);
     }
     let center = r.center();
     match theme {
@@ -606,12 +675,14 @@ pub fn draw_logo(painter: &egui::Painter, rect: Rect, theme: ThemeKind, p: &Pale
             painter.rect_filled(fixture, 1.0, Color32::from_rgb(255, 249, 210));
         }
         _ => {
-            let s = r.width() * 0.20;
+            // Как в Windows-версии: крупный треугольник, смещённый вправо.
+            let w = r.width();
+            let h = r.height();
             painter.add(egui::Shape::convex_polygon(
                 vec![
-                    Pos2::new(center.x - s * 0.55, center.y - s),
-                    Pos2::new(center.x + s, center.y),
-                    Pos2::new(center.x - s * 0.55, center.y + s),
+                    Pos2::new(r.left() + w * 0.40, r.top() + h * 0.29),
+                    Pos2::new(r.left() + w * 0.40, r.top() + h * 0.71),
+                    Pos2::new(r.left() + w * 0.72, r.top() + h * 0.50),
                 ],
                 p.on_accent,
                 Stroke::NONE,
