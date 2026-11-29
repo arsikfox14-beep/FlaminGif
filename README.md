@@ -174,7 +174,7 @@ FlaminGif; там только конвертация в GIF. Скачивани
 
 ## Сборка из исходников
 
-Исходники лежат в папке `src` (C#, WinForms, .NET Framework 4.8).
+C#-исходники лежат в папке `src pc` (WinForms, .NET Framework 4.8).
 Компилятор берётся из Windows: `csc.exe`, отдельный SDK не нужен.
 
 1. Положить в папку `bin` в корне проекта (рядом с папкой `src`)
@@ -209,6 +209,21 @@ powershell -ExecutionPolicy Bypass -File "src android\build.ps1"
 
 Веб-версия — один файл `src web/index.html`, собирать не нужно.
 
+### Rust-версия (ПК)
+
+Исходники — в папке `Rust src pc`. Это отдельная версия на Rust с версией
+**1.4 (Rust OBT)**. Нужны Rust 1.100+ (MSVC) и Visual Studio Build Tools (MSVC).
+
+FFmpeg и yt-dlp в репозитории не хранятся: положите `ffmpeg.exe` и
+`yt-dlp.exe` в `Rust src pc\bin`.
+
+```powershell
+cd "Rust src pc"
+cargo build --release
+```
+
+Готовый exe: `target\release\flamingif-rs.exe`.
+
 ## Файлы
 
 - `src pc/Program.cs` — запуск, версия, имя сборки;
@@ -232,6 +247,7 @@ powershell -ExecutionPolicy Bypass -File "src android\build.ps1"
 - `src pc/discord.png` — оригинальный логотип Discord, встроенный в exe;
 - `src web/index.html` — мобильная веб-версия для iPhone и Android;
 - `src web/README.txt` — инструкция к веб-версии;
+- `Rust src pc/` — исходники отдельной Rust-версии 1.4 (Rust OBT);
 - `src android/` — Android-проект: `AndroidManifest.xml`, `assets/`, `res/`,
   `src/`, `build.ps1`, `setup-sdk.ps1`.
 
