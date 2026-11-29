@@ -1,4 +1,5 @@
 use crate::ffmpeg::{self, CancelFlag, SharedProgress};
+use crate::lang;
 use eframe::egui;
 use rodio::{Decoder, OutputStream, OutputStreamHandle, Sink};
 use std::fs::File;
@@ -124,14 +125,14 @@ impl Editor {
         };
         let duration = (self.end - self.start).clamp(0.0, 20.0);
         if duration <= 0.1 {
-            self.status = "Выберите фрагмент.".to_string();
+            self.status = lang::t("Выберите фрагмент.", "Choose a fragment.").to_string();
             return;
         }
         let tmp = std::env::temp_dir().join("flamingif-rs-preview.wav");
         match ffmpeg::extract_audio_wav(path, self.start, duration, &tmp) {
             Ok(_) => {
                 self.preview.play(&tmp);
-                self.status = "Играем фрагмент…".to_string();
+                self.status = lang::t("Играем фрагмент…", "Playing fragment…").to_string();
             }
             Err(err) => self.status = err,
         }
@@ -143,7 +144,7 @@ impl Editor {
         };
         let duration = (self.end - self.start).max(0.0);
         if duration <= 0.05 {
-            self.status = "Выберите фрагмент.".to_string();
+            self.status = lang::t("Выберите фрагмент.", "Choose a fragment.").to_string();
             return;
         }
         let stem = path
@@ -153,9 +154,9 @@ impl Editor {
         let output = ffmpeg::unique_output(output_dir, &format!("{}-trim", stem), "mp4");
         self.output = Some(output.clone());
         self.exporting = true;
-        self.status = "Сохраняем MP4…".to_string();
+        self.status = lang::t("Сохраняем MP4…", "Saving MP4…").to_string();
         self.cancel.store(false, Ordering::Relaxed);
-        crate::ffmpeg::reset_progress(&self.progress, "Сохраняем MP4…");
+        crate::ffmpeg::reset_progress(&self.progress, lang::t("Сохраняем MP4…", "Saving MP4…"));
         let progress = self.progress.clone();
         let cancel = self.cancel.clone();
         let start = self.start;
@@ -164,7 +165,7 @@ impl Editor {
             let mut p = progress.lock().unwrap();
             p.running = false;
             match result {
-                Ok(_) => p.stage = "Готово".to_string(),
+                Ok(_) => p.stage = lang::t("Готово", "Done").to_string(),
                 Err(err) => p.error = Some(err),
             }
         });
@@ -178,7 +179,10 @@ impl Editor {
                 if let Some(err) = &p.error {
                     self.status = err.clone();
                 } else if let Some(path) = &p.output {
-                    self.status = format!("Сохранено: {}", path.display());
+                    self.status = lang::s(
+                        format!("Сохранено: {}", path.display()),
+                        format!("Saved: {}", path.display()),
+                    );
                 }
             }
         }
@@ -190,7 +194,7 @@ impl Editor {
         }
         self.tick();
         let mut open = self.open;
-        egui::Window::new("Видеоредактор")
+        egui::Window::new(lang::t("Видеоредактор", "Video editor"))
             .open(&mut open)
             .collapsible(false)
             .resizable(true)
@@ -203,7 +207,7 @@ impl Editor {
             )
             .show(ctx, |ui| {
                 if self.path.is_none() {
-                    ui.label("Откройте видео или фото.");
+                    ui.label(lang::t("Откройте видео или фото.", "Open a video or photo."));
                 }
                 if let Some(path) = &self.path {
                     ui.label(
@@ -217,12 +221,12 @@ impl Editor {
                 let mut end = self.end;
                 ui.add(
                     egui::Slider::new(&mut start, 0.0..=self.duration.max(0.1))
-                        .text("Начало, с")
+                        .text(lang::t("Начало, с", "Start, s"))
                         .fixed_decimals(2),
                 );
                 ui.add(
                     egui::Slider::new(&mut end, 0.0..=self.duration.max(0.1))
-                        .text("Конец, с")
+                        .text(lang::t("Конец, с", "End, s"))
                         .fixed_decimals(2),
                 );
                 let changed = (start - self.start).abs() > 0.001 || (end - self.end).abs() > 0.001;
@@ -231,13 +235,13 @@ impl Editor {
                     self.end = end.max(self.start + 0.05);
                 }
                 ui.horizontal(|ui| {
-                    if ui.button("Проверить со звуком").clicked() {
+                    if ui.button(lang::t("Проверить со звуком", "Preview with sound")).clicked() {
                         self.preview_audio();
                     }
-                    if ui.button("Обновить кадр").clicked() {
+                    if ui.button(lang::t("Обновить кадр", "Refresh frame")).clicked() {
                         self.refresh_frame(ctx);
                     }
-                    if ui.button("Остановить звук").clicked() {
+                    if ui.button(lang::t("Остановить звук", "Stop sound")).clicked() {
                         self.preview.stop();
                     }
                 });
@@ -262,17 +266,17 @@ impl Editor {
                             .color(palette.text),
                     );
                     ui.add(egui::ProgressBar::new(percent / 100.0).fill(palette.accent));
-                    if ui.button("Отмена").clicked() {
+                    if ui.button(lang::t("Отмена", "Cancel")).clicked() {
                         self.cancel.store(true, Ordering::Relaxed);
                     }
                 }
                 ui.horizontal(|ui| {
-                    if ui.button("Сохранить MP4").clicked() {
+                    if ui.button(lang::t("Сохранить MP4", "Save MP4")).clicked() {
                         let dir = crate::settings::Settings::load().output_dir;
                         self.export(Path::new(&dir));
                     }
                     if let Some(out) = &self.output {
-                        if ui.button("Открыть папку").clicked() {
+                        if ui.button(lang::t("Открыть папку", "Open folder")).clicked() {
                             if let Some(parent) = out.parent() {
                                 let _ = open::that(parent);
                             }
@@ -287,9 +291,12 @@ impl Editor {
                     );
                 }
                 ui.label(
-                    egui::RichText::new("Кадрирование фото, текст и вторая картинка появятся в следующих сборках.")
-                        .size(11.0)
-                        .color(palette.muted2),
+                    egui::RichText::new(lang::t(
+                        "Кадрирование фото, текст и вторая картинка появятся в следующих сборках.",
+                        "Photo cropping, text and a second image are coming in future builds.",
+                    ))
+                    .size(11.0)
+                    .color(palette.muted2),
                 );
             });
         self.open = open;

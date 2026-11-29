@@ -7,6 +7,7 @@ mod ffmpeg;
 mod games;
 mod gif_tools;
 mod icons;
+mod lang;
 mod settings;
 mod theme;
 
@@ -271,6 +272,7 @@ impl App {
         let discord = load_discord_texture(&cc.egui_ctx);
         let mut download = DownloadUi::default();
         download.output_dir = settings.output_dir.clone();
+        lang::set_english(settings.language == "en");
         let app = App {
             lang_en: settings.language == "en",
             settings,
@@ -321,6 +323,7 @@ impl App {
     fn save_settings(&mut self) {
         self.settings.theme = self.theme.key().to_string();
         self.settings.language = if self.lang_en { "en".to_string() } else { "ru".to_string() };
+        lang::set_english(self.lang_en);
         self.settings.custom_accent = [self.custom_accent.r(), self.custom_accent.g(), self.custom_accent.b()];
         self.settings.output_dir = self.download.output_dir.clone();
         self.settings.save();
@@ -420,7 +423,7 @@ impl App {
                 Ok(path) => {
                     p.output = Some(path);
                     p.percent = 100.0;
-                    p.stage = "Готово".to_string();
+                    p.stage = lang::t("Готово", "Done").to_string();
                 }
                 Err(err) => p.error = Some(err),
             }
@@ -912,7 +915,10 @@ impl eframe::App for App {
                     painter.text(
                         Pos2::new(rect.left() + 74.0, rect.top() + 61.0),
                         Align2::LEFT_CENTER,
-                        "Видео: MP4, MKV, MOV, WEBM · Картинки: PNG, JPG, WEBP, BMP, TIFF, GIF",
+                        self.tr(
+                            "Видео: MP4, MKV, MOV, WEBM · Картинки: PNG, JPG, WEBP, BMP, TIFF, GIF",
+                            "Video: MP4, MKV, MOV, WEBM · Images: PNG, JPG, WEBP, BMP, TIFF, GIF",
+                        ),
                         FontId::proportional(10.5),
                         self.palette.muted2,
                     );
@@ -1034,13 +1040,20 @@ fn settings_card(app: &mut App, ui: &mut egui::Ui, ctx: &egui::Context, width: f
         ui.horizontal(|ui| {
             ui.label(RichText::new(app.tr("Сглаживание", "Dither")).size(11.5).color(app.palette.muted));
             ui.add_space(8.0);
+            let dither_label = match app.settings.dither.as_str() {
+                "bayer" => app.tr("Байер", "Bayer"),
+                "none" => app.tr("Без сглаживания", "No dithering"),
+                _ => "Sierra",
+            };
+            let bayer_label = app.tr("Байер", "Bayer");
+            let none_label = app.tr("Без сглаживания", "No dithering");
             egui::ComboBox::from_id_salt("dither")
                 .width(120.0)
-                .selected_text(&app.settings.dither)
+                .selected_text(dither_label)
                 .show_ui(ui, |ui| {
                     ui.selectable_value(&mut app.settings.dither, "sierra".to_string(), "Sierra");
-                    ui.selectable_value(&mut app.settings.dither, "bayer".to_string(), "Байер");
-                    ui.selectable_value(&mut app.settings.dither, "none".to_string(), "Без сглаживания");
+                    ui.selectable_value(&mut app.settings.dither, "bayer".to_string(), bayer_label);
+                    ui.selectable_value(&mut app.settings.dither, "none".to_string(), none_label);
                 });
         });
         ui.add_space(6.0);
@@ -1393,7 +1406,7 @@ fn download_window(app: &mut App, ctx: &egui::Context) {
                         app.download.result = None;
                         app.download.running = true;
                         app.download.cancel.store(false, Ordering::Relaxed);
-                        ffmpeg::reset_progress(&app.download.progress, "Скачиваем");
+                        ffmpeg::reset_progress(&app.download.progress, app.tr("Скачиваем", "Downloading"));
                         let opts = DownloadOptions {
                             url: app.download.url.trim().to_string(),
                             audio: app.download.audio,

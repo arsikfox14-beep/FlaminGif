@@ -1,4 +1,5 @@
 use crate::ffmpeg::{self, CancelFlag, SharedProgress};
+use crate::lang;
 use eframe::egui;
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
@@ -42,7 +43,7 @@ impl GifTools {
             return false;
         }
         let mut open = self.open;
-        egui::Window::new("GIF-инструменты")
+        egui::Window::new(lang::t("GIF-инструменты", "GIF tools"))
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
@@ -55,7 +56,7 @@ impl GifTools {
             )
             .show(ctx, |ui| {
                 ui.label(
-                    egui::RichText::new("Разбить GIF на кадры")
+                    egui::RichText::new(lang::t("Разбить GIF на кадры", "Split GIF into frames"))
                         .strong()
                         .color(palette.text),
                 );
@@ -65,7 +66,7 @@ impl GifTools {
                             .hint_text("GIF")
                             .desired_width(360.0),
                     );
-                    if ui.button("Выбрать").clicked() {
+                    if ui.button(lang::t("Выбрать", "Choose")).clicked() {
                         if let Some(path) = rfd::FileDialog::new()
                             .add_filter("GIF", &["gif"])
                             .pick_file()
@@ -75,9 +76,9 @@ impl GifTools {
                     }
                 });
                 ui.horizontal(|ui| {
-                    if ui.button("Разбить на PNG").clicked() && !self.running {
+                    if ui.button(lang::t("Разбить на PNG", "Split into PNG")).clicked() && !self.running {
                         if self.gif.trim().is_empty() {
-                            self.status = "Выберите GIF.".to_string();
+                            self.status = lang::t("Выберите GIF.", "Choose a GIF.").to_string();
                         } else {
                             let gif = PathBuf::from(self.gif.trim());
                             let folder = if self.folder.trim().is_empty() {
@@ -93,7 +94,10 @@ impl GifTools {
                             self.folder = folder.to_string_lossy().to_string();
                             match ffmpeg::split_gif(&gif, &folder) {
                                 Ok(count) => {
-                                    self.status = format!("Готово: {} кадров в {}", count, folder.display())
+                                    self.status = lang::s(
+                                        format!("Готово: {} кадров в {}", count, folder.display()),
+                                        format!("Done: {} frames in {}", count, folder.display()),
+                                    )
                                 }
                                 Err(err) => self.status = err,
                             }
@@ -103,33 +107,33 @@ impl GifTools {
 
                 ui.separator();
                 ui.label(
-                    egui::RichText::new("Собрать GIF из папки")
+                    egui::RichText::new(lang::t("Собрать GIF из папки", "Build GIF from a folder"))
                         .strong()
                         .color(palette.text),
                 );
                 ui.horizontal(|ui| {
                     ui.add(
                         egui::TextEdit::singleline(&mut self.folder)
-                            .hint_text("Папка с PNG/JPG")
+                            .hint_text(lang::t("Папка с PNG/JPG", "Folder with PNG/JPG"))
                             .desired_width(360.0),
                     );
-                    if ui.button("Выбрать").clicked() {
+                    if ui.button(lang::t("Выбрать", "Choose")).clicked() {
                         if let Some(path) = rfd::FileDialog::new().pick_folder() {
                             self.folder = path.to_string_lossy().to_string();
                         }
                     }
                 });
                 ui.horizontal(|ui| {
-                    ui.label("Кадров/с");
+                    ui.label(lang::t("Кадров/с", "FPS"));
                     ui.add(egui::DragValue::new(&mut self.fps).range(1..=60));
-                    ui.label("Ширина");
+                    ui.label(lang::t("Ширина", "Width"));
                     ui.add(egui::DragValue::new(&mut self.width).range(0..=3840));
-                    ui.checkbox(&mut self.loop_gif, "Цикл");
+                    ui.checkbox(&mut self.loop_gif, lang::t("Цикл", "Loop"));
                 });
                 ui.horizontal(|ui| {
-                    if ui.button("Собрать GIF").clicked() && !self.running {
+                    if ui.button(lang::t("Собрать GIF", "Build GIF")).clicked() && !self.running {
                         if self.folder.trim().is_empty() {
-                            self.status = "Выберите папку.".to_string();
+                            self.status = lang::t("Выберите папку.", "Choose a folder.").to_string();
                         } else {
                             let folder = PathBuf::from(self.folder.trim());
                             let output = if self.output.trim().is_empty() {
@@ -139,9 +143,9 @@ impl GifTools {
                             };
                             self.output = output.to_string_lossy().to_string();
                             self.running = true;
-                            self.status = "Собираем GIF…".to_string();
+                            self.status = lang::t("Собираем GIF…", "Building GIF…").to_string();
                             self.cancel.store(false, Ordering::Relaxed);
-                            crate::ffmpeg::reset_progress(&self.progress, "Собираем GIF…");
+                            crate::ffmpeg::reset_progress(&self.progress, lang::t("Собираем GIF…", "Building GIF…"));
                             let progress = self.progress.clone();
                             let cancel = self.cancel.clone();
                             let fps = self.fps;
@@ -154,7 +158,7 @@ impl GifTools {
                             });
                         }
                     }
-                    if self.running && ui.button("Отмена").clicked() {
+                    if self.running && ui.button(lang::t("Отмена", "Cancel")).clicked() {
                         self.cancel.store(true, Ordering::Relaxed);
                     }
                 });
@@ -175,7 +179,10 @@ impl GifTools {
                         if let Some(err) = error {
                             self.status = err;
                         } else if let Some(out) = output {
-                            self.status = format!("Сохранено: {}", out.display());
+                            self.status = lang::s(
+                                format!("Сохранено: {}", out.display()),
+                                format!("Saved: {}", out.display()),
+                            );
                         }
                     }
                 } else if !self.status.is_empty() {

@@ -1,4 +1,5 @@
 use crate::ffmpeg::{command, ytdlp_path, CancelFlag, SharedProgress};
+use crate::lang;
 use serde_json::Value;
 use std::collections::HashSet;
 use std::fs;
@@ -155,36 +156,45 @@ fn parse_spotify_html(html: &str) -> Result<SpotifySelection, String> {
     let marker = "id=\"__NEXT_DATA__\"";
     let pos = html
         .find(marker)
-        .ok_or_else(|| "Не удалось прочитать ссылку Spotify.".to_string())?;
+        .ok_or_else(|| lang::t("Не удалось прочитать ссылку Spotify.", "Could not read the Spotify link.").to_string())?;
     let start = html[pos..]
         .find('>')
         .map(|offset| pos + offset + 1)
-        .ok_or_else(|| "Не удалось прочитать ссылку Spotify.".to_string())?;
+        .ok_or_else(|| lang::t("Не удалось прочитать ссылку Spotify.", "Could not read the Spotify link.").to_string())?;
     let end = html[start..]
         .find("</script>")
         .map(|offset| start + offset)
-        .ok_or_else(|| "Не удалось прочитать ссылку Spotify.".to_string())?;
+        .ok_or_else(|| lang::t("Не удалось прочитать ссылку Spotify.", "Could not read the Spotify link.").to_string())?;
     let root: Value = serde_json::from_str(&html[start..end])
-        .map_err(|e| format!("Некорректный ответ Spotify: {}", e))?;
+        .map_err(|e| lang::s(
+            format!("Некорректный ответ Spotify: {}", e),
+            format!("Invalid Spotify response: {}", e),
+        ))?;
 
     let page = root.pointer("/props/pageProps");
     let status = page
         .and_then(|v| v.get("status"))
         .and_then(|v| v.as_i64());
     if status == Some(404) {
-        return Err("Spotify: ссылка устарела или страница не найдена.".to_string());
+        return Err(lang::t("Spotify: ссылка устарела или страница не найдена.", "Spotify: the link is outdated or the page was not found.").to_string());
     }
     if status == Some(451) {
-        return Err("Spotify: этот альбом или плейлист недоступен в вашем регионе (451). Нужен VPN.".to_string());
+        return Err(lang::t(
+            "Spotify: этот альбом или плейлист недоступен в вашем регионе (451). Нужен VPN.",
+            "Spotify: this album or playlist is not available in your region (451). A VPN is required.",
+        ).to_string());
     }
     if let Some(code) = status {
         if code >= 400 {
-            return Err(format!("Spotify вернул ошибку {}.", code));
+            return Err(lang::s(
+                format!("Spotify вернул ошибку {}.", code),
+                format!("Spotify returned error {}.", code),
+            ));
         }
     }
     let entity = page
         .and_then(|v| v.pointer("/state/data/entity"))
-        .ok_or_else(|| "Не удалось прочитать ссылку Spotify.".to_string())?;
+        .ok_or_else(|| lang::t("Не удалось прочитать ссылку Spotify.", "Could not read the Spotify link.").to_string())?;
 
     let kind = entity.get("type").and_then(|v| v.as_str()).unwrap_or("");
     let name = entity
@@ -232,7 +242,7 @@ fn parse_spotify_html(html: &str) -> Result<SpotifySelection, String> {
         || !tracks.is_empty()
     {
         if name.is_empty() {
-            "Плейлист Spotify".to_string()
+            lang::t("Плейлист Spotify", "Spotify playlist").to_string()
         } else {
             name
         }
@@ -242,10 +252,10 @@ fn parse_spotify_html(html: &str) -> Result<SpotifySelection, String> {
 
     if tracks.is_empty() {
         if kind.eq_ignore_ascii_case("album") || kind.eq_ignore_ascii_case("playlist") {
-            return Err("В ссылке Spotify не нашлось доступных треков.".to_string());
+            return Err(lang::t("В ссылке Spotify не нашлось доступных треков.", "No playable tracks found in the Spotify link.").to_string());
         }
         if !spotify_playable(entity) {
-            return Err("Этот трек Spotify недоступен для прослушивания.".to_string());
+            return Err(lang::t("Этот трек Spotify недоступен для прослушивания.", "This Spotify track is not playable.").to_string());
         }
         let title = entity
             .get("name")
@@ -255,7 +265,7 @@ fn parse_spotify_html(html: &str) -> Result<SpotifySelection, String> {
             .trim()
             .to_string();
         if title.is_empty() {
-            return Err("Не удалось прочитать название трека Spotify.".to_string());
+            return Err(lang::t("Не удалось прочитать название трека Spotify.", "Could not read the Spotify track title.").to_string());
         }
         tracks.push(SpotifyTrack {
             title,
@@ -274,15 +284,25 @@ fn fetch_spotify_embed(kind: &str, id: &str) -> Result<SpotifySelection, String>
         .timeout(std::time::Duration::from_secs(20))
         .call()
         .map_err(|err| match err {
-            ureq::Error::Status(404, _) => {
-                "Spotify: ссылка устарела или страница недоступна в регионе.".to_string()
-            }
-            ureq::Error::Status(code, _) => format!("Spotify вернул ошибку {}.", code),
-            other => format!("Не удалось связаться со Spotify: {}", other),
+            ureq::Error::Status(404, _) => lang::t(
+                "Spotify: ссылка устарела или страница недоступна в регионе.",
+                "Spotify: the link is outdated or unavailable in your region.",
+            ).to_string(),
+            ureq::Error::Status(code, _) => lang::s(
+                format!("Spotify вернул ошибку {}.", code),
+                format!("Spotify returned error {}.", code),
+            ),
+            other => lang::s(
+                format!("Не удалось связаться со Spotify: {}", other),
+                format!("Could not reach Spotify: {}", other),
+            ),
         })?;
     let html = response
         .into_string()
-        .map_err(|e| format!("Не удалось прочитать ответ Spotify: {}", e))?;
+        .map_err(|e| lang::s(
+            format!("Не удалось прочитать ответ Spotify: {}", e),
+            format!("Could not read the Spotify response: {}", e),
+        ))?;
     parse_spotify_html(&html)
 }
 
@@ -299,17 +319,30 @@ fn resolve_spotify_oembed(id: &str) -> Result<SpotifySelection, String> {
         .timeout(std::time::Duration::from_secs(20))
         .call()
         .map_err(|err| match err {
-            ureq::Error::Status(404, _) => {
-                "Spotify не отдал данные трека: возможно, он недоступен в регионе.".to_string()
-            }
-            ureq::Error::Status(code, _) => format!("Spotify вернул ошибку {}.", code),
-            other => format!("Не удалось связаться со Spotify: {}", other),
+            ureq::Error::Status(404, _) => lang::t(
+                "Spotify не отдал данные трека: возможно, он недоступен в регионе.",
+                "Spotify did not return track data: it may be unavailable in your region.",
+            ).to_string(),
+            ureq::Error::Status(code, _) => lang::s(
+                format!("Spotify вернул ошибку {}.", code),
+                format!("Spotify returned error {}.", code),
+            ),
+            other => lang::s(
+                format!("Не удалось связаться со Spotify: {}", other),
+                format!("Could not reach Spotify: {}", other),
+            ),
         })?;
     let text = response
         .into_string()
-        .map_err(|e| format!("Не удалось прочитать ответ Spotify: {}", e))?;
+        .map_err(|e| lang::s(
+            format!("Не удалось прочитать ответ Spotify: {}", e),
+            format!("Could not read the Spotify response: {}", e),
+        ))?;
     let json: Value = serde_json::from_str(&text)
-        .map_err(|e| format!("Некорректный ответ Spotify: {}", e))?;
+        .map_err(|e| lang::s(
+            format!("Некорректный ответ Spotify: {}", e),
+            format!("Invalid Spotify response: {}", e),
+        ))?;
     let title = json
         .get("title")
         .and_then(|v| v.as_str())
@@ -317,7 +350,7 @@ fn resolve_spotify_oembed(id: &str) -> Result<SpotifySelection, String> {
         .trim()
         .to_string();
     if title.is_empty() {
-        return Err("Spotify не вернул название трека.".to_string());
+        return Err(lang::t("Spotify не вернул название трека.", "Spotify did not return a track title.").to_string());
     }
     Ok(SpotifySelection {
         tracks: vec![SpotifyTrack {
@@ -330,7 +363,10 @@ fn resolve_spotify_oembed(id: &str) -> Result<SpotifySelection, String> {
 
 fn resolve_spotify(url: &str) -> Result<SpotifySelection, String> {
     let (kind, id) = spotify_target(url)
-        .ok_or_else(|| "Это не похоже на ссылку Spotify (трек, альбом или плейлист).".to_string())?;
+        .ok_or_else(|| lang::t(
+            "Это не похоже на ссылку Spotify (трек, альбом или плейлист).",
+            "This does not look like a Spotify link (track, album or playlist).",
+        ).to_string())?;
     match fetch_spotify_embed(&kind, &id) {
         Ok(selection) => Ok(selection),
         Err(embed_error) => {
@@ -347,7 +383,7 @@ fn resolve_spotify(url: &str) -> Result<SpotifySelection, String> {
 pub fn resolve_spotify_title(url: &str) -> Result<String, String> {
     let selection = resolve_spotify(url)?;
     if selection.tracks.is_empty() {
-        return Err("В ссылке Spotify не нашлось треков.".to_string());
+        return Err(lang::t("В ссылке Spotify не нашлось треков.", "No tracks found in the Spotify link.").to_string());
     }
     if selection.collection.is_empty() {
         Ok(selection.tracks[0].title.clone())
@@ -377,7 +413,7 @@ fn sanitize_folder_name(name: &str) -> String {
         .trim_end_matches(|c| c == ' ' || c == '.' || c == '-')
         .to_string();
     if value.is_empty() {
-        "Плейлист".to_string()
+        lang::t("Плейлист", "Playlist").to_string()
     } else {
         value
     }
@@ -407,7 +443,7 @@ fn collection_folder(parent: &Path, name: &str) -> PathBuf {
 fn fail(progress: &SharedProgress, error: &str) -> String {
     let mut p = progress.lock().unwrap();
     p.running = false;
-    p.stage = "Ошибка".to_string();
+    p.stage = lang::t("Ошибка", "Error").to_string();
     p.error = Some(error.to_string());
     error.to_string()
 }
@@ -418,7 +454,7 @@ pub fn download(
     cancel: CancelFlag,
 ) -> Result<PathBuf, String> {
     if opts.url.trim().is_empty() {
-        return Err("Вставьте ссылку.".to_string());
+        return Err(lang::t("Вставьте ссылку.", "Paste a link.").to_string());
     }
     fs::create_dir_all(&opts.output_dir).map_err(|e| e.to_string())?;
     let list = std::env::temp_dir().join(format!("flamingif-rs-{}.txt", std::process::id()));
@@ -432,7 +468,7 @@ pub fn download(
             let mut p = progress.lock().unwrap();
             p.running = true;
             p.percent = 0.0;
-            p.stage = "Получаем данные Spotify…".to_string();
+            p.stage = lang::t("Получаем данные Spotify…", "Reading Spotify data…").to_string();
         }
         let selection = match resolve_spotify(&opts.url) {
             Ok(selection) => selection,
@@ -468,7 +504,7 @@ pub fn download(
                     let mut p = progress.lock().unwrap();
                     p.running = false;
                     p.percent = 100.0;
-                    p.stage = "Готово".to_string();
+                    p.stage = lang::t("Готово", "Done").to_string();
                     p.output = Some(path.clone());
                     Ok(path)
                 }
@@ -479,15 +515,21 @@ pub fn download(
         let folder = collection_folder(&opts.output_dir, &selection.collection);
         if let Err(err) = fs::create_dir_all(&folder) {
             let _ = fs::remove_file(&list);
-            return Err(fail(&progress, &format!("Не удалось создать папку: {}", err)));
+            return Err(fail(&progress, &lang::s(
+                format!("Не удалось создать папку: {}", err),
+                format!("Could not create the folder: {}", err),
+            )));
         }
         {
             let mut p = progress.lock().unwrap();
             let name = folder
                 .file_name()
                 .and_then(|v| v.to_str())
-                .unwrap_or("Плейлист");
-            p.stage = format!("Плейлист: {}", name);
+                .unwrap_or(lang::t("Плейлист", "Playlist"));
+            p.stage = lang::s(
+                format!("Плейлист: {}", name),
+                format!("Playlist: {}", name),
+            );
         }
 
         let total = selection.tracks.len();
@@ -499,24 +541,28 @@ pub fn download(
         for (index, track) in selection.tracks.iter().enumerate() {
             if cancel.load(Ordering::Relaxed) {
                 let _ = fs::remove_file(&list);
-                return Err(fail(&progress, "Отменено"));
+                return Err(fail(&progress, lang::t("Отменено", "Cancelled")));
             }
             {
                 let mut p = progress.lock().unwrap();
                 p.stage = if total > 1 {
-                    format!(
-                        "Ищем на YouTube {} из {} · {}",
-                        index + 1,
-                        total,
-                        track.title
+                    lang::s(
+                        format!("Ищем на YouTube {} из {} · {}", index + 1, total, track.title),
+                        format!("Searching YouTube {} of {} · {}", index + 1, total, track.title),
                     )
                 } else {
-                    format!("Ищем на YouTube: {}", track.title)
+                    lang::s(
+                        format!("Ищем на YouTube: {}", track.title),
+                        format!("Searching YouTube: {}", track.title),
+                    )
                 };
             }
             let target = format!("ytsearch1:{} official audio", track.query());
             let label = if total > 1 {
-                format!("{} из {} · {}", index + 1, total, track.title)
+                lang::s(
+                    format!("{} из {} · {}", index + 1, total, track.title),
+                    format!("{} of {} · {}", index + 1, total, track.title),
+                )
             } else {
                 track.title.clone()
             };
@@ -535,9 +581,9 @@ pub fn download(
             ) {
                 Ok(path) => saved.push(path),
                 Err(err) => {
-                    if err == "Отменено" {
+                    if err == lang::t("Отменено", "Cancelled") {
                         let _ = fs::remove_file(&list);
-                        return Err(fail(&progress, "Отменено"));
+                        return Err(fail(&progress, lang::t("Отменено", "Cancelled")));
                     }
                     failed += 1;
                     last_error = err;
@@ -548,7 +594,7 @@ pub fn download(
         let _ = fs::remove_file(&list);
         if saved.is_empty() {
             let err = if last_error.is_empty() {
-                "Ничего не скачалось.".to_string()
+                lang::t("Ничего не скачалось.", "Nothing was downloaded.").to_string()
             } else {
                 last_error
             };
@@ -566,9 +612,12 @@ pub fn download(
             p.percent = 100.0;
             p.output = Some(result.clone());
             p.stage = if failed > 0 {
-                format!("Готово, пропущено треков: {}", failed)
+                lang::s(
+                    format!("Готово, пропущено треков: {}", failed),
+                    format!("Done, skipped tracks: {}", failed),
+                )
             } else {
-                "Готово".to_string()
+                lang::t("Готово", "Done").to_string()
             };
         }
         return Ok(result);
@@ -593,7 +642,7 @@ pub fn download(
             let mut p = progress.lock().unwrap();
             p.running = false;
             p.percent = 100.0;
-            p.stage = "Готово".to_string();
+            p.stage = lang::t("Готово", "Done").to_string();
             p.output = Some(path.clone());
             Ok(path)
         }
@@ -683,15 +732,18 @@ fn run_single(
     }
 
     let base_stage = if label.is_empty() {
-        "Скачиваем".to_string()
+        lang::t("Скачиваем", "Downloading").to_string()
     } else {
-        format!("Скачиваем · {}", label)
+        lang::s(
+            format!("Скачиваем · {}", label),
+            format!("Downloading · {}", label),
+        )
     };
     let mut last_error = String::new();
 
     for (index, attempt) in attempts.iter().enumerate() {
         if cancel.load(Ordering::Relaxed) {
-            return Err("Отменено".to_string());
+            return Err(lang::t("Отменено", "Cancelled").to_string());
         }
         {
             let mut p = progress.lock().unwrap();
@@ -702,9 +754,15 @@ fn run_single(
             p.stage = if index == 0 {
                 base_stage.clone()
             } else if label.is_empty() {
-                format!("Пробуем другой способ ({})", index + 1)
+                lang::s(
+                    format!("Пробуем другой способ ({})", index + 1),
+                    format!("Trying another method ({})", index + 1),
+                )
             } else {
-                format!("Пробуем другой способ ({}) · {}", index + 1, label)
+                lang::s(
+                    format!("Пробуем другой способ ({}) · {}", index + 1, label),
+                    format!("Trying another method ({}) · {}", index + 1, label),
+                )
             };
         }
         let mut cmd = command(ytdlp_path());
@@ -754,7 +812,10 @@ fn run_single(
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .map_err(|e| format!("Не удалось запустить yt-dlp: {}", e))?;
+            .map_err(|e| lang::s(
+                format!("Не удалось запустить yt-dlp: {}", e),
+                format!("Could not start yt-dlp: {}", e),
+            ))?;
         let stderr = child.stderr.take();
         let err_handle = thread::spawn(move || {
             let mut text = String::new();
@@ -784,7 +845,7 @@ fn run_single(
                 } else if line.contains("[ExtractAudio]") {
                     let mut p = progress.lock().unwrap();
                     p.percent = percent_base + percent_span * 0.96;
-                    p.stage = "Извлекаем звук".to_string();
+                    p.stage = lang::t("Извлекаем звук", "Extracting audio").to_string();
                 }
             }
         }
@@ -792,7 +853,7 @@ fn run_single(
         let status = child.wait().map_err(|e| e.to_string())?;
         let stderr_text = err_handle.join().unwrap_or_default();
         if cancel.load(Ordering::Relaxed) {
-            return Err("Отменено".to_string());
+            return Err(lang::t("Отменено", "Cancelled").to_string());
         }
         if !status.success() {
             last_error = keep_better_error(last_error, clean_error(&stderr_text));
@@ -810,12 +871,15 @@ fn run_single(
         }
         last_error = keep_better_error(
             last_error,
-            "Файл скачался, но путь не найден.".to_string(),
+            lang::t(
+                "Файл скачался, но путь не найден.",
+                "The file downloaded, but its path was not found.",
+            ).to_string(),
         );
     }
 
     Err(if last_error.is_empty() {
-        "yt-dlp завершился с ошибкой.".to_string()
+        lang::t("yt-dlp завершился с ошибкой.", "yt-dlp failed.").to_string()
     } else {
         last_error
     })
@@ -847,7 +911,7 @@ fn clean_error(text: &str) -> String {
         .filter(|line| !line.is_empty())
         .collect();
     if lines.is_empty() {
-        return "yt-dlp завершился с ошибкой.".to_string();
+        return lang::t("yt-dlp завершился с ошибкой.", "yt-dlp failed.").to_string();
     }
     if lines.len() > 6 {
         lines = lines.split_off(lines.len() - 6);

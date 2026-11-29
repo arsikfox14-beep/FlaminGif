@@ -1,3 +1,4 @@
+use crate::lang;
 use std::fs;
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
@@ -231,7 +232,7 @@ pub fn convert_to_gif(
     let mut attempt = 0;
     loop {
         if cancel.load(Ordering::Relaxed) {
-            return Err("Отменено".to_string());
+            return Err(lang::t("Отменено", "Cancelled").to_string());
         }
         {
             let mut p = progress.lock().unwrap();
@@ -240,9 +241,12 @@ pub fn convert_to_gif(
             p.error = None;
             p.output = None;
             p.stage = if attempt == 0 {
-                "Готовим GIF".to_string()
+                lang::t("Готовим GIF", "Preparing GIF").to_string()
             } else {
-                format!("Уменьшаем размер (попытка {})", attempt + 1)
+                lang::s(
+                    format!("Уменьшаем размер (попытка {})", attempt + 1),
+                    format!("Reducing size (attempt {})", attempt + 1),
+                )
             };
         }
 
@@ -283,7 +287,10 @@ pub fn convert_to_gif(
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .map_err(|e| format!("Не удалось запустить FFmpeg: {}", e))?;
+            .map_err(|e| lang::s(
+                format!("Не удалось запустить FFmpeg: {}", e),
+                format!("Could not start FFmpeg: {}", e),
+            ))?;
 
         let stderr = child.stderr.take();
         let err_handle = thread::spawn(move || {
@@ -307,7 +314,7 @@ pub fn convert_to_gif(
                             let percent = ((us / 1_000_000.0) / duration * 100.0) as f32;
                             let mut p = progress.lock().unwrap();
                             p.percent = percent.clamp(0.0, 99.0);
-                            p.stage = "Собираем GIF".to_string();
+                            p.stage = lang::t("Собираем GIF", "Building GIF").to_string();
                         }
                     }
                 } else if let Some(value) = line.strip_prefix("frame=") {
@@ -325,14 +332,14 @@ pub fn convert_to_gif(
         let stderr_text = err_handle.join().unwrap_or_default();
         if cancel.load(Ordering::Relaxed) {
             let _ = fs::remove_file(&tmp);
-            return Err("Отменено".to_string());
+            return Err(lang::t("Отменено", "Cancelled").to_string());
         }
         if !status.success() {
             let _ = fs::remove_file(&tmp);
             return Err(clean_error(&stderr_text));
         }
         if !tmp.exists() {
-            return Err("FFmpeg не создал файл.".to_string());
+            return Err(lang::t("FFmpeg не создал файл.", "FFmpeg did not create a file.").to_string());
         }
 
         if opts.limit_mb > 0.0 {
@@ -353,13 +360,16 @@ pub fn convert_to_gif(
             let _ = fs::remove_file(output);
         }
         fs::rename(&tmp, output)
-            .map_err(|e| format!("Не удалось сохранить GIF: {}", e))?;
+            .map_err(|e| lang::s(
+                format!("Не удалось сохранить GIF: {}", e),
+                format!("Could not save GIF: {}", e),
+            ))?;
         {
             let mut p = progress.lock().unwrap();
             p.percent = 100.0;
             p.running = false;
             p.output = Some(output.to_path_buf());
-            p.stage = "Готово".to_string();
+            p.stage = lang::t("Готово", "Done").to_string();
         }
         return Ok(output.to_path_buf());
     }
@@ -397,7 +407,7 @@ pub fn export_mp4(
         let mut p = progress.lock().unwrap();
         p.running = true;
         p.percent = 0.0;
-        p.stage = "Сохраняем MP4".to_string();
+        p.stage = lang::t("Сохраняем MP4", "Saving MP4").to_string();
         p.error = None;
     }
     let mut cmd = command(ffmpeg_path());
@@ -434,7 +444,10 @@ pub fn export_mp4(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| format!("Не удалось запустить FFmpeg: {}", e))?;
+        .map_err(|e| lang::s(
+            format!("Не удалось запустить FFmpeg: {}", e),
+            format!("Could not start FFmpeg: {}", e),
+        ))?;
     let stderr = child.stderr.take();
     let err_handle = thread::spawn(move || {
         let mut text = String::new();
@@ -464,7 +477,7 @@ pub fn export_mp4(
     let stderr_text = err_handle.join().unwrap_or_default();
     if cancel.load(Ordering::Relaxed) {
         let _ = fs::remove_file(output);
-        return Err("Отменено".to_string());
+        return Err(lang::t("Отменено", "Cancelled").to_string());
     }
     if !status.success() {
         let _ = fs::remove_file(output);
@@ -474,7 +487,7 @@ pub fn export_mp4(
     p.percent = 100.0;
     p.running = false;
     p.output = Some(output.to_path_buf());
-    p.stage = "Готово".to_string();
+    p.stage = lang::t("Готово", "Done").to_string();
     Ok(output.to_path_buf())
 }
 
@@ -498,7 +511,7 @@ pub fn extract_frame(input: &Path, time: f64, output: &Path) -> Result<(), Strin
     if status.success() {
         Ok(())
     } else {
-        Err("Не удалось получить кадр.".to_string())
+        Err(lang::t("Не удалось получить кадр.", "Could not capture the frame.").to_string())
     }
 }
 
@@ -533,7 +546,7 @@ pub fn extract_audio_wav(
     if status.success() {
         Ok(())
     } else {
-        Err("Не удалось извлечь звук.".to_string())
+        Err(lang::t("Не удалось извлечь звук.", "Could not extract audio.").to_string())
     }
 }
 
@@ -553,7 +566,7 @@ pub fn split_gif(gif: &Path, folder: &Path) -> Result<usize, String> {
         .status()
         .map_err(|e| e.to_string())?;
     if !status.success() {
-        return Err("Не удалось разобрать GIF.".to_string());
+        return Err(lang::t("Не удалось разобрать GIF.", "Could not split the GIF.").to_string());
     }
     let count = fs::read_dir(folder)
         .map(|rd| {
@@ -588,7 +601,7 @@ pub fn build_gif_from_folder(
         .collect();
     files.sort();
     if files.is_empty() {
-        return Err("В папке нет картинок.".to_string());
+        return Err(lang::t("В папке нет картинок.", "No images in the folder.").to_string());
     }
     // Приводим кадры к последовательности 0001.png, 0002.png — так FFmpeg
     // стабильно читает папку с любыми именами файлов.
@@ -597,9 +610,15 @@ pub fn build_gif_from_folder(
     fs::create_dir_all(&seq).map_err(|e| e.to_string())?;
     for (i, file) in files.iter().enumerate() {
         let img = image::open(file)
-            .map_err(|e| format!("Не удалось открыть {}: {}", file.display(), e))?;
+            .map_err(|e| lang::s(
+                format!("Не удалось открыть {}: {}", file.display(), e),
+                format!("Could not open {}: {}", file.display(), e),
+            ))?;
         img.save(seq.join(format!("{:04}.png", i + 1)))
-            .map_err(|e| format!("Не удалось подготовить {}: {}", file.display(), e))?;
+            .map_err(|e| lang::s(
+                format!("Не удалось подготовить {}: {}", file.display(), e),
+                format!("Could not prepare {}: {}", file.display(), e),
+            ))?;
     }
     let pattern = seq.join("%04d.png");
 
@@ -643,13 +662,13 @@ pub fn build_gif_from_folder(
         let mut p = progress.lock().unwrap();
         p.running = true;
         p.percent = 15.0;
-        p.stage = "Собираем GIF".to_string();
+        p.stage = lang::t("Собираем GIF", "Building GIF").to_string();
     }
     let status = child.wait().map_err(|e| e.to_string())?;
     let stderr_text = err_handle.join().unwrap_or_default();
     let _ = fs::remove_dir_all(&seq);
     if cancel.load(Ordering::Relaxed) {
-        return Err("Отменено".to_string());
+        return Err(lang::t("Отменено", "Cancelled").to_string());
     }
     if !status.success() {
         return Err(clean_error(&stderr_text));
@@ -659,7 +678,7 @@ pub fn build_gif_from_folder(
         p.running = false;
         p.percent = 100.0;
         p.output = Some(output.to_path_buf());
-        p.stage = "Готово".to_string();
+        p.stage = lang::t("Готово", "Done").to_string();
     }
     Ok(output.to_path_buf())
 }
