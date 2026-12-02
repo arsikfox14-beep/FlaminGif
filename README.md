@@ -39,6 +39,8 @@ Donate: https://www.donationalerts.com/r/arsikfox16
 
 <img width="967" height="603" alt="FlaminGif" src="https://github.com/user-attachments/assets/4b65cabc-c135-4d55-973c-a39eda8c2220" />
 
+**(V2.0)**
+
 <img width="990" height="620" alt="FlaminGif" src="https://github.com/user-attachments/assets/1fefafc7-0939-407d-8c49-283a4217252b" />
 
 <img width="950" height="602" alt="FlaminGif" src="https://github.com/user-attachments/assets/7c5fe19e-5b17-486f-802b-321d1ab136b1" />
