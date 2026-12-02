@@ -16,20 +16,27 @@ Donate: https://www.donationalerts.com/r/arsikfox16
 
 ## Скриншоты
 
-**(V5.3 + кастом темы и просто новые темы, новые игры и т.д.)**
+**(V5.4)**
+
+<img width="2040" height="597" alt="изображение" src="https://github.com/user-attachments/assets/2adc8fc7-52ba-4237-9140-9c5b37db7a20" />
+
+**(V5.3)**
+
 <img width="1788" height="604" alt="Снимок экрана 2026-11-21 085131" src="https://github.com/user-attachments/assets/30864f48-7019-4b21-bf27-193519dabd7a" />
 
 **(V5.1)**
+
 <img width="962" height="606" alt="Снимок экрана 2026-11-16 181755" src="https://github.com/user-attachments/assets/398c733b-d248-42a4-9bbe-1e7f23e7fd9a" />
 
-**(V2.7+ mobile)**
+**(V2.7)**
 
 <img width="1613" height="656" alt="изображение" src="https://github.com/user-attachments/assets/30e7113c-34a5-4553-a284-8c1e7e0222ec" />
 
 <img width="600" height="800" alt="Screenshot_20261110_112637" src="https://github.com/user-attachments/assets/981a8b8f-5164-4d3b-86d7-7e0894544d79" />
 
 
-**(V2.5 + TikTok + YouTube и другое)**
+**(V2.5)**
+
 <img width="967" height="603" alt="FlaminGif" src="https://github.com/user-attachments/assets/4b65cabc-c135-4d55-973c-a39eda8c2220" />
 
 <img width="990" height="620" alt="FlaminGif" src="https://github.com/user-attachments/assets/1fefafc7-0939-407d-8c49-283a4217252b" />
