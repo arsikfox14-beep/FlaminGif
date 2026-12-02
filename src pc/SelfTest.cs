@@ -617,12 +617,13 @@ namespace FlaminGif
                         ToolTip creditsTip = GetField(form, "headerTip") as ToolTip;
                         Check("ui credits info badge",
                             infoBadge != null &&
-                            infoBadge.InfoText.IndexOf("Coders") >= 0 &&
-                            infoBadge.InfoText.IndexOf("testers") >= 0 &&
-                            infoBadge.InfoText.IndexOf("donaters") >= 0);
+                            infoBadge.InfoText.IndexOf("Coder:") >= 0 &&
+                            infoBadge.InfoText.IndexOf("Alpha-tester:") >= 0 &&
+                            infoBadge.InfoText.IndexOf("Beta-tester:") >= 0 &&
+                            infoBadge.InfoText.IndexOf("Donaters:") >= 0);
                         Check("ui credits tooltip",
                             creditsTip != null && infoBadge != null &&
-                            creditsTip.GetToolTip(infoBadge).IndexOf("Coders") >= 0);
+                            creditsTip.GetToolTip(infoBadge).IndexOf("Coder:") >= 0);
                         Check("ui credits badge size",
                             infoBadge != null &&
                             infoBadge.Width >= Ui.P(20) && infoBadge.Width <= Ui.P(26));
@@ -685,6 +686,8 @@ namespace FlaminGif
                         string progressShot = Path.Combine(work, "ui-progress.png");
                         SaveShot(form, progressShot);
                         Check("ui progress screenshot", File.Exists(progressShot) && new FileInfo(progressShot).Length > 2000);
+                        IconButton busyGame = GetField(form, "gameButton") as IconButton;
+                        Check("ui games enabled while busy", busyGame != null && busyGame.Enabled);
 
                         SetField(form, "busy", false);
                         Invoke(form, "UpdateActions");

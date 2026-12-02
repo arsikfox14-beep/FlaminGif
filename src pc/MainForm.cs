@@ -26,6 +26,13 @@ namespace FlaminGif
         private MemoryStream backgroundStream;
         private EventHandler backgroundFrameHandler;
         private bool backgroundAnimated;
+        private Bitmap backgroundFrameCache;
+        private Size backgroundFrameCacheSize;
+        private int backgroundFrameVersion;
+        private int backgroundFrameRendered = -1;
+        private double backgroundFrameAlpha = -1;
+        private bool movingWindow;
+        private int lastBackgroundFrameTick;
         private string appliedBackgroundPath;
         private Color appliedBackgroundColor = Color.Empty;
         private int lastReportTick;
@@ -64,6 +71,27 @@ namespace FlaminGif
         {
             base.OnHandleCreated(e);
             ApplyTitleBarTheme();
+        }
+
+        private const int WM_ENTERSIZEMOVE = 0x0231;
+        private const int WM_EXITSIZEMOVE = 0x0232;
+
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg == WM_ENTERSIZEMOVE)
+            {
+                // Пока окно тащат/растягивают, не гоняем кадры GIF:
+                // фон ведёт себя как статичная картинка.
+                movingWindow = true;
+            }
+            else if (m.Msg == WM_EXITSIZEMOVE)
+            {
+                movingWindow = false;
+                lastBackgroundFrameTick = 0;
+                System.Threading.Interlocked.Increment(ref backgroundFrameVersion);
+                Invalidate();
+            }
+            base.WndProc(ref m);
         }
 
         protected override void OnPaintBackground(PaintEventArgs e)
@@ -141,7 +169,22 @@ namespace FlaminGif
             double alpha = BackgroundSettings.BackgroundOpacity;
             if (backgroundImage != null && alpha > 0.001)
             {
-                if (alpha >= 0.999)
+                if (backgroundAnimated && !movingWindow &&
+                    backgroundFrameVersion != backgroundFrameRendered)
+                {
+                    // ImageAnimator only marks the frame as changed; the active
+                    // frame advances when UpdateFrames is called during paint.
+                    try { ImageAnimator.UpdateFrames(backgroundImage); } catch { }
+                }
+
+                // Scale the current GIF frame once and reuse it. Without this,
+                // every window move re-scales the whole image and the UI lags.
+                EnsureBackgroundFrameCache();
+                if (backgroundFrameCache != null)
+                {
+                    g.DrawImageUnscaled(backgroundFrameCache, 0, 0);
+                }
+                else if (alpha >= 0.999)
                 {
                     g.DrawImage(backgroundImage, ClientRectangle);
                 }
@@ -171,6 +214,69 @@ namespace FlaminGif
                     g.FillRectangle(brush, ClientRectangle);
                 }
             }
+        }
+
+        private void EnsureBackgroundFrameCache()
+        {
+            if (backgroundImage == null) return;
+            Size size = ClientSize;
+            if (size.Width <= 0 || size.Height <= 0) return;
+            double alpha = BackgroundSettings.BackgroundOpacity;
+            if (backgroundFrameCache != null &&
+                backgroundFrameCacheSize == size &&
+                backgroundFrameRendered == backgroundFrameVersion &&
+                Math.Abs(backgroundFrameAlpha - alpha) <= 0.001)
+            {
+                return;
+            }
+
+            Bitmap next = new Bitmap(size.Width, size.Height);
+            using (Graphics cache = Graphics.FromImage(next))
+            {
+                cache.InterpolationMode = InterpolationMode.HighQualityBilinear;
+                cache.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                cache.CompositingQuality = CompositingQuality.HighQuality;
+                Rectangle target = new Rectangle(0, 0, size.Width, size.Height);
+                if (alpha >= 0.999)
+                {
+                    cache.DrawImage(backgroundImage, target);
+                }
+                else
+                {
+                    // Прозрачность запекаем в кэш, чтобы при перемещении окна
+                    // не считать ColorMatrix для всего кадра каждый раз.
+                    ColorMatrix matrix = new ColorMatrix();
+                    matrix.Matrix33 = (float)alpha;
+                    using (ImageAttributes attributes = new ImageAttributes())
+                    {
+                        attributes.SetColorMatrix(matrix, ColorMatrixFlag.Default,
+                            ColorAdjustType.Bitmap);
+                        cache.DrawImage(backgroundImage, target, 0, 0,
+                            backgroundImage.Width, backgroundImage.Height,
+                            GraphicsUnit.Pixel, attributes);
+                    }
+                }
+            }
+
+            Bitmap previous = backgroundFrameCache;
+            backgroundFrameCache = next;
+            backgroundFrameCacheSize = size;
+            backgroundFrameRendered = backgroundFrameVersion;
+            backgroundFrameAlpha = alpha;
+            if (previous != null) previous.Dispose();
+        }
+
+        private void DisposeBackgroundFrameCache()
+        {
+            if (backgroundFrameCache != null)
+            {
+                backgroundFrameCache.Dispose();
+                backgroundFrameCache = null;
+            }
+            backgroundFrameCacheSize = Size.Empty;
+            backgroundFrameVersion = 0;
+            backgroundFrameRendered = -1;
+            backgroundFrameAlpha = -1;
         }
 
         private void ShimmerTick()
@@ -580,7 +686,6 @@ namespace FlaminGif
 
         private void OpenGame()
         {
-            if (busy) return;
             using (GamesForm games = new GamesForm())
             {
                 games.ShowDialog(this);
@@ -679,6 +784,8 @@ namespace FlaminGif
                 imageNote.Visible = false;
                 widthLabel.SetBounds(Ui.P(230), Ui.P(54), Ui.P(100), Ui.P(18));
                 widthInput.SetBounds(Ui.P(230), Ui.P(72), Ui.P(96), Ui.P(34));
+                limitLabel.SetBounds(Ui.P(442), Ui.P(54), Ui.P(96), Ui.P(18));
+                limitInput.SetBounds(Ui.P(442), Ui.P(72), Ui.P(96), Ui.P(34));
                 durationInput.Placeholder = "0 — весь клип";
                 drop.FileMeta = "Не удалось прочитать файл";
                 drop.Invalidate();
@@ -703,8 +810,23 @@ namespace FlaminGif
             durationLabel.Visible = !image;
             fpsLabel.Visible = !image;
             imageNote.Visible = image;
-            widthLabel.SetBounds(Ui.P(230), Ui.P(54), Ui.P(100), Ui.P(18));
-            widthInput.SetBounds(Ui.P(230), Ui.P(72), Ui.P(96), Ui.P(34));
+            if (image)
+            {
+                // Для картинки поля начала/длительности/кадров скрыты, а слева
+                // появляется подсказка. Ширина и лимит встают компактной парой
+                // по центру свободного места справа от подсказки.
+                widthLabel.SetBounds(Ui.P(285), Ui.P(54), Ui.P(100), Ui.P(18));
+                widthInput.SetBounds(Ui.P(285), Ui.P(72), Ui.P(96), Ui.P(34));
+                limitLabel.SetBounds(Ui.P(391), Ui.P(54), Ui.P(96), Ui.P(18));
+                limitInput.SetBounds(Ui.P(391), Ui.P(72), Ui.P(96), Ui.P(34));
+            }
+            else
+            {
+                widthLabel.SetBounds(Ui.P(230), Ui.P(54), Ui.P(100), Ui.P(18));
+                widthInput.SetBounds(Ui.P(230), Ui.P(72), Ui.P(96), Ui.P(34));
+                limitLabel.SetBounds(Ui.P(442), Ui.P(54), Ui.P(96), Ui.P(18));
+                limitInput.SetBounds(Ui.P(442), Ui.P(72), Ui.P(96), Ui.P(34));
+            }
             startInput.Value = image ? "" : "0";
             durationInput.Placeholder = image ? "не используется" : "0 — весь клип";
             durationInput.Value = image ? "" : InputNumber(Math.Min(8.0, info.Duration > 0 ? info.Duration : 8.0));
@@ -742,7 +864,9 @@ namespace FlaminGif
             ditherSierra.Enabled = !busy;
             ditherNone.Enabled = !busy;
             downloadsButton.Enabled = !busy;
-            if (gameButton != null) gameButton.Enabled = !busy;
+            // Игры не используют FFmpeg, поэтому играть можно и во время
+            // создания GIF. Редактор и инструменты остаются заблокированы.
+            if (gameButton != null) gameButton.Enabled = true;
             if (editorButton != null) editorButton.Enabled = !busy;
             if (limitInput != null) limitInput.Enabled = !busy;
         }
@@ -1209,12 +1333,9 @@ namespace FlaminGif
                 {
                     backgroundStream = new MemoryStream(File.ReadAllBytes(path));
                     backgroundImage = Image.FromStream(backgroundStream);
-                    if (ImageAnimator.CanAnimate(backgroundImage))
-                    {
-                        backgroundFrameHandler = OnBackgroundFrame;
-                        ImageAnimator.Animate(backgroundImage, backgroundFrameHandler);
-                        backgroundAnimated = true;
-                    }
+                    // Фон всегда статичный: GIF заранее превращается в PNG.
+                    backgroundAnimated = false;
+                    backgroundFrameHandler = null;
                 }
                 catch
                 {
@@ -1226,10 +1347,14 @@ namespace FlaminGif
 
         private void OnBackgroundFrame(object sender, EventArgs e)
         {
-            if (IsDisposed || !IsHandleCreated) return;
+            if (IsDisposed || !IsHandleCreated || movingWindow) return;
+            int now = Environment.TickCount;
+            if (unchecked(now - lastBackgroundFrameTick) < 70) return;
+            lastBackgroundFrameTick = now;
             try
             {
-                BeginInvoke((MethodInvoker)delegate { Invalidate(true); });
+                System.Threading.Interlocked.Increment(ref backgroundFrameVersion);
+                BeginInvoke((MethodInvoker)delegate { Invalidate(); });
             }
             catch
             {
@@ -1238,6 +1363,7 @@ namespace FlaminGif
 
         private void StopBackground()
         {
+            DisposeBackgroundFrameCache();
             if (backgroundImage != null)
             {
                 if (backgroundAnimated && backgroundFrameHandler != null)
