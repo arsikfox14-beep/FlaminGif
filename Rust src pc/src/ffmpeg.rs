@@ -395,6 +395,7 @@ pub fn export_mp4(
     output: &Path,
     start: f64,
     duration: f64,
+    crop: Option<(u32, u32, u32, u32)>,
     progress: SharedProgress,
     cancel: CancelFlag,
 ) -> Result<PathBuf, String> {
@@ -429,8 +430,11 @@ pub fn export_mp4(
         .arg("-c:v")
         .arg("libx264")
         .arg("-preset")
-        .arg("medium")
-        .arg("-crf")
+        .arg("medium");
+    if let Some((width, height, x, y)) = crop {
+        cmd.arg("-vf").arg(format!("crop={}:{}:{}:{}", width, height, x, y));
+    }
+    cmd.arg("-crf")
         .arg("20")
         .arg("-c:a")
         .arg("aac")

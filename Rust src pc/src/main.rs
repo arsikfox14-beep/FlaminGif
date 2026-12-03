@@ -1546,6 +1546,7 @@ fn run_selftest() -> bool {
         &trimmed,
         0.3,
         0.7,
+        None,
         ffmpeg::new_progress(),
         ffmpeg::new_cancel(),
     ) {
@@ -1558,6 +1559,41 @@ fn run_selftest() -> bool {
             println!("FAIL export MP4: {}", err);
             return false;
         }
+    }
+    let cropped = dir.join("crop.mp4");
+    if let Some((w, h)) = ffmpeg::probe_size(&video) {
+        let cw = (w / 2).max(2) & !1;
+        let ch = (h / 2).max(2) & !1;
+        match ffmpeg::export_mp4(
+            &video,
+            &cropped,
+            0.3,
+            0.7,
+            Some((cw, ch, 0, 0)),
+            ffmpeg::new_progress(),
+            ffmpeg::new_cancel(),
+        ) {
+            Ok(path) if path.exists() => match ffmpeg::probe_size(&path) {
+                Some((ow, oh)) if ow <= cw + 2 && oh <= ch + 2 => {
+                    println!("OK   crop MP4: {}x{}", ow, oh)
+                }
+                other => {
+                    println!("FAIL crop MP4 size: {:?}", other);
+                    return false;
+                }
+            },
+            Ok(_) => {
+                println!("FAIL crop MP4: file missing");
+                return false;
+            }
+            Err(err) => {
+                println!("FAIL crop MP4: {}", err);
+                return false;
+            }
+        }
+    } else {
+        println!("FAIL crop MP4: cannot probe source size");
+        return false;
     }
     let frame_png = dir.join("frame.png");
     match ffmpeg::extract_frame(&video, 0.5, &frame_png) {

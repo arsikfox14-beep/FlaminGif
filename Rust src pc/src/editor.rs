@@ -67,6 +67,9 @@ pub struct Editor {
     pub cancel: CancelFlag,
     pub exporting: bool,
     pub output: Option<PathBuf>,
+    /// Выделенная область кадра в долях от 0 до 1.
+    pub crop: Option<egui::Rect>,
+    drag_from: Option<egui::Pos2>,
 }
 
 impl Default for Editor {
@@ -84,6 +87,8 @@ impl Default for Editor {
             cancel: ffmpeg::new_cancel(),
             exporting: false,
             output: None,
+            crop: None,
+            drag_from: None,
         }
     }
 }
@@ -97,6 +102,8 @@ impl Editor {
         self.status.clear();
         self.output = None;
         self.frame = None;
+        self.crop = None;
+        self.drag_from = None;
         self.refresh_frame(ctx);
     }
 
@@ -152,6 +159,25 @@ impl Editor {
             .and_then(|v| v.to_str())
             .unwrap_or("video");
         let output = ffmpeg::unique_output(output_dir, &format!("{}-trim", stem), "mp4");
+        let crop = self.crop.and_then(|rect| {
+            let rect = rect.intersect(egui::Rect::from_min_max(
+                egui::pos2(0.0, 0.0),
+                egui::pos2(1.0, 1.0),
+            ));
+            if rect.width() < 0.03 || rect.height() < 0.03 {
+                return None;
+            }
+            let (w, h) = ffmpeg::probe_size(&path)?;
+            let cw = (((rect.width() * w as f32).round() as u32).max(2)) & !1;
+            let ch = (((rect.height() * h as f32).round() as u32).max(2)) & !1;
+            let cx = (((rect.min.x * w as f32).round() as u32).min(w.saturating_sub(cw))) & !1;
+            let cy = (((rect.min.y * h as f32).round() as u32).min(h.saturating_sub(ch))) & !1;
+            if cw < 4 || ch < 4 {
+                None
+            } else {
+                Some((cw, ch, cx, cy))
+            }
+        });
         self.output = Some(output.clone());
         self.exporting = true;
         self.status = lang::t("Сохраняем MP4…", "Saving MP4…").to_string();
@@ -161,7 +187,8 @@ impl Editor {
         let cancel = self.cancel.clone();
         let start = self.start;
         thread::spawn(move || {
-            let result = ffmpeg::export_mp4(&path, &output, start, duration, progress.clone(), cancel);
+            let result =
+                ffmpeg::export_mp4(&path, &output, start, duration, crop, progress.clone(), cancel);
             let mut p = progress.lock().unwrap();
             p.running = false;
             match result {
@@ -199,6 +226,9 @@ impl Editor {
             .collapsible(false)
             .resizable(true)
             .default_width(760.0)
+            .default_height(520.0)
+            .max_height(ctx.screen_rect().height() * 0.90)
+            .scroll([false, true])
             .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
             .frame(
                 egui::Frame::window(&ctx.style())
@@ -247,13 +277,115 @@ impl Editor {
                 });
                 if let Some(texture) = &self.frame {
                     let size = texture.size_vec2();
-                    let max = 640.0;
-                    let scale = (max / size.x).min(1.0);
-                    ui.add(
-                        egui::Image::new(texture)
-                            .fit_to_exact_size(size * scale)
-                            .rounding(8.0),
+                    let max = egui::vec2(560.0, 320.0);
+                    let scale = (max.x / size.x).min(max.y / size.y).min(1.0);
+                    let display = size * scale;
+                    let (rect, response) =
+                        ui.allocate_exact_size(display, egui::Sense::click_and_drag());
+                    ui.painter().image(
+                        texture.id(),
+                        rect,
+                        egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+                        egui::Color32::WHITE,
                     );
+
+                    let normalized = |p: egui::Pos2| {
+                        egui::pos2(
+                            ((p.x - rect.left()) / rect.width()).clamp(0.0, 1.0),
+                            ((p.y - rect.top()) / rect.height()).clamp(0.0, 1.0),
+                        )
+                    };
+                    if response.drag_started() {
+                        if let Some(p) = response.interact_pointer_pos() {
+                            self.drag_from = Some(normalized(p));
+                        }
+                    }
+                    if response.dragged() {
+                        if let (Some(from), Some(p)) =
+                            (self.drag_from, response.interact_pointer_pos())
+                        {
+                            let selection = egui::Rect::from_two_pos(from, normalized(p));
+                            if selection.width() > 0.02 && selection.height() > 0.02 {
+                                self.crop = Some(selection);
+                            }
+                        }
+                    }
+                    if response.drag_stopped() {
+                        self.drag_from = None;
+                    }
+
+                    if let Some(crop) = self.crop {
+                        let c = egui::Rect::from_min_max(
+                            egui::pos2(
+                                rect.left() + crop.min.x * rect.width(),
+                                rect.top() + crop.min.y * rect.height(),
+                            ),
+                            egui::pos2(
+                                rect.left() + crop.max.x * rect.width(),
+                                rect.top() + crop.max.y * rect.height(),
+                            ),
+                        );
+                        let dim = egui::Color32::from_black_alpha(140);
+                        let painter = ui.painter();
+                        painter.rect_filled(
+                            egui::Rect::from_min_max(rect.min, egui::pos2(rect.right(), c.top())),
+                            0.0,
+                            dim,
+                        );
+                        painter.rect_filled(
+                            egui::Rect::from_min_max(
+                                egui::pos2(rect.left(), c.bottom()),
+                                rect.max,
+                            ),
+                            0.0,
+                            dim,
+                        );
+                        painter.rect_filled(
+                            egui::Rect::from_min_max(
+                                egui::pos2(rect.left(), c.top()),
+                                egui::pos2(c.left(), c.bottom()),
+                            ),
+                            0.0,
+                            dim,
+                        );
+                        painter.rect_filled(
+                            egui::Rect::from_min_max(
+                                egui::pos2(c.right(), c.top()),
+                                egui::pos2(rect.right(), c.bottom()),
+                            ),
+                            0.0,
+                            dim,
+                        );
+                        painter.rect_stroke(
+                            c,
+                            2.0,
+                            egui::Stroke::new(2.0_f32, palette.accent),
+                        );
+                    }
+
+                    ui.horizontal(|ui| {
+                        if ui
+                            .button(lang::t("Сбросить выделение", "Clear selection"))
+                            .clicked()
+                        {
+                            self.crop = None;
+                        }
+                        ui.label(
+                            egui::RichText::new(if self.crop.is_some() {
+                                lang::t(
+                                    "Будет обрезано по выделенной области",
+                                    "Will be cropped to the selection",
+                                )
+                            } else {
+                                lang::t(
+                                    "Потяните мышью по кадру, чтобы выбрать область обрезки",
+                                    "Drag over the frame to select the crop area",
+                                )
+                            })
+                            .size(11.0)
+                            .color(palette.muted2),
+                        );
+                    });
                 }
                 let (running, percent, stage) = {
                     let p = self.progress.lock().unwrap();
@@ -292,8 +424,8 @@ impl Editor {
                 }
                 ui.label(
                     egui::RichText::new(lang::t(
-                        "Кадрирование фото, текст и вторая картинка появятся в следующих сборках.",
-                        "Photo cropping, text and a second image are coming in future builds.",
+                        "Текст и вторая картинка появятся в следующих сборках.",
+                        "Text and a second image are coming in future builds.",
                     ))
                     .size(11.0)
                     .color(palette.muted2),
