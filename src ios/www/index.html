@@ -483,7 +483,7 @@
         <circle cx="18" cy="13" r=".9" fill="currentColor" stroke="none"/>
       </svg>
     </button>
-    <div class="ver">1.2 · iOS</div>
+    <div class="ver">1.3 · iOS</div>
   </header>
 
   <section class="card drop" id="pickCard" role="button" tabindex="0" aria-label="Выбрать видео или картинку">
@@ -787,7 +787,7 @@ var __defProp=Object.defineProperty,__markAsModule=e=>__defProp(e,"__esModule",{
       v.setAttribute("playsinline", "");
       v.setAttribute("webkit-playsinline", "");
       v.preload = "auto";
-      v.style.cssText = "position:fixed;left:-9999px;top:0;width:2px;height:2px;opacity:0;pointer-events:none;";
+      v.style.cssText = "position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:0;";
       document.body.appendChild(v);
       var url = URL.createObjectURL(file);
       var done = false;
@@ -969,6 +969,18 @@ var __defProp=Object.defineProperty,__markAsModule=e=>__defProp(e,"__esModule",{
     });
   }
 
+  function settleVideo(video) {
+    return new Promise(function (resolve) {
+      var done = false;
+      function finish() { if (done) return; done = true; resolve(); }
+      if (video.requestVideoFrameCallback) {
+        try { video.requestVideoFrameCallback(finish); } catch (e) {}
+      }
+      requestAnimationFrame(function () { setTimeout(finish, 40); });
+      setTimeout(finish, 150);
+    });
+  }
+
   function seekTo(video, t) {
     return new Promise(function (resolve) {
       if (Math.abs(video.currentTime - t) < 0.012 && video.readyState >= 2) { resolve(); return; }
@@ -977,7 +989,7 @@ var __defProp=Object.defineProperty,__markAsModule=e=>__defProp(e,"__esModule",{
         if (done) return; done = true;
         video.removeEventListener("seeked", finish);
         clearTimeout(timer);
-        resolve();
+        settleVideo(video).then(resolve);
       }
       var timer = setTimeout(finish, 4000);
       video.addEventListener("seeked", finish);
@@ -1201,6 +1213,8 @@ var __defProp=Object.defineProperty,__markAsModule=e=>__defProp(e,"__esModule",{
     }
 
     if (isCancelled()) throw new Error("cancelled");
+    if (written === 0) { await seekPass(); }
+    if (written === 0) throw new Error("Не удалось получить кадры из видео. Попробуйте MP4/MOV (H.264).");
     enc.finish();
     onProgress(100);
     return { blob: new Blob([enc.bytes()], { type: "image/gif" }), frames: written };

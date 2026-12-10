@@ -3,7 +3,7 @@
 Обёртка FlaminGif для iPhone/iPad на Capacitor: тот же веб-интерфейс, что в
 Android-версии, локальная сборка GIF, сохранение через системное меню «Поделиться».
 
-Версия: **1.2** (iOS). Bundle ID: `com.video2gif.app`.
+Версия: **1.3** (iOS). Bundle ID: `com.video2gif.app`.
 
 ## Сборка IPA
 
