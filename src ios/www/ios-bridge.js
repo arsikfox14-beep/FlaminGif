@@ -1,5 +1,5 @@
 (function () {
-  window.__flaminNativeSave = function (blob, name) {
+  function shareGifFile(blob, name) {
     var cap = window.Capacitor;
     function fallback() {
       var a = document.createElement("a");
@@ -21,10 +21,12 @@
         recursive: true
       }).then(function (res) {
         if (cap.Plugins.Share && cap.Plugins.Share.share) {
-          return cap.Plugins.Share.share({ title: "FlaminGif", url: res.uri });
+          return cap.Plugins.Share.share({ files: [res.uri] });
         }
       }).catch(fallback);
     };
     reader.readAsDataURL(blob);
-  };
+  }
+  window.__flaminNativeSave = shareGifFile;
+  window.__flaminNativeShare = shareGifFile;
 })();
