@@ -89,7 +89,7 @@ Donate: https://www.donationalerts.com/r/arsikfox16
 
 ### iOS
 
-`src ios/` — отдельное приложение для iPhone/iPad на Capacitor (версия **1.0**,
+`src ios/` — отдельное приложение для iPhone/iPad на Capacitor (версия **1.1**,
 bundle ID `com.video2gif.app`): тот же GIF-конвертер, готовый файл сохраняется
 через системное меню «Поделиться». IPA собирается в GitHub Actions
 (`.github/workflows/ios.yml`); сборка **unsigned** — подписывать через

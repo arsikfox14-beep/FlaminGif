@@ -483,7 +483,7 @@
         <circle cx="18" cy="13" r=".9" fill="currentColor" stroke="none"/>
       </svg>
     </button>
-    <div class="ver">1.0 · iOS</div>
+    <div class="ver">1.1 · iOS</div>
   </header>
 
   <section class="card drop" id="pickCard" role="button" tabindex="0" aria-label="Выбрать видео или картинку">
@@ -587,11 +587,12 @@
 
   <section class="card result" id="resultCard">
     <h2>Результат</h2>
-    <div class="preview-box"><img id="resultImg" alt="Готовый GIF"></div>
+    <div class="preview-box"><img id="resultImg" alt="Готовый GIF" style="-webkit-touch-callout:none" oncontextmenu="return false"></div>
     <div class="result-meta" id="resultMeta"></div>
     <div class="result-actions">
       <button id="downloadBtn" class="primary" type="button">Скачать GIF</button>
       <button id="shareBtn" type="button">Поделиться</button>
+      <button id="galleryBtn" type="button">В галерею</button>
     </div>
   </section>
 
@@ -699,6 +700,7 @@ var __defProp=Object.defineProperty,__markAsModule=e=>__defProp(e,"__esModule",{
     resultMeta: $("resultMeta"),
     download: $("downloadBtn"),
     share: $("shareBtn"),
+    gallery: $("galleryBtn"),
     themeSelect: $("themeSelect")
   };
 
@@ -1422,6 +1424,23 @@ var __defProp=Object.defineProperty,__markAsModule=e=>__defProp(e,"__esModule",{
     status("Останавливаю…");
   }
 
+  function saveGallery() {
+    if (!state.resultBlob) return;
+    var cap = window.Capacitor;
+    if (!cap || !cap.Plugins || !cap.Plugins.Media) { share(); return; }
+    status("Сохраняем в галерею…");
+    var reader = new FileReader();
+    reader.onerror = function () { status("Не удалось прочитать GIF.", "err"); };
+    reader.onload = function () {
+      cap.Plugins.Media.savePhoto({ path: String(reader.result || "") })
+        .then(function () { status("GIF сохранён в галерею."); })
+        .catch(function (e) {
+          status("Не удалось сохранить в галерею: " + (e && e.message ? e.message : e), "err");
+        });
+    };
+    reader.readAsDataURL(state.resultBlob);
+  }
+
   function download() {
     if (!state.resultBlob || !state.resultUrl) return;
     if (window.__flaminNativeSave) { window.__flaminNativeSave(state.resultBlob, "FlaminGif.gif"); return; }
@@ -1439,7 +1458,7 @@ var __defProp=Object.defineProperty,__markAsModule=e=>__defProp(e,"__esModule",{
       if (window.File && navigator.canShare) {
         var f = new File([state.resultBlob], "FlaminGif.gif", { type: "image/gif" });
         if (navigator.canShare({ files: [f] })) {
-          await navigator.share({ files: [f], title: "FlaminGif", text: "GIF из FlaminGif" });
+          await navigator.share({ files: [f], title: "FlaminGif" });
           return;
         }
       }
@@ -1517,6 +1536,7 @@ var __defProp=Object.defineProperty,__markAsModule=e=>__defProp(e,"__esModule",{
   el.cancel.addEventListener("click", cancel);
   el.download.addEventListener("click", download);
   el.share.addEventListener("click", share);
+  if (el.gallery) el.gallery.addEventListener("click", saveGallery);
   if (el.themeSelect) {
     el.themeSelect.addEventListener("change", function () {
       applyTheme(el.themeSelect.value);
