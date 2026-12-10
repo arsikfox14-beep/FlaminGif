@@ -1,0 +1,8 @@
+{
+  "appId": "com.video2gif.app",
+  "appName": "FlaminGif",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "always"
+  }
+}
