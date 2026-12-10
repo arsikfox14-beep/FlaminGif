@@ -87,6 +87,14 @@ Donate: https://www.donationalerts.com/r/arsikfox16
 Можно открыть локально на Android или разместить на статическом хостинге
 и добавить на экран «Домой» на iPhone.
 
+### iOS
+
+`src ios/` — отдельное приложение для iPhone/iPad на Capacitor (версия **1.0**,
+bundle ID `com.video2gif.app`): тот же GIF-конвертер, готовый файл сохраняется
+через системное меню «Поделиться». IPA собирается в GitHub Actions
+(`.github/workflows/ios.yml`); сборка **unsigned** — подписывать через
+AltStore, Sideloadly или Xcode.
+
 В Windows-версии десять тем: авто по дате, светлая, тёмная, снежная,
 хэллоуин, весенняя «Сакура», летняя «Лето», GTA 6, Gamesense и тёмная
 FlaminGif в духе Backrooms. В браузере и Android доступны те же темы, включая
@@ -257,6 +265,7 @@ cargo build --release
 - `src pc/discord.png` — оригинальный логотип Discord, встроенный в exe;
 - `src web/index.html` — мобильная веб-версия для iPhone и Android;
 - `src web/README.txt` — инструкция к веб-версии;
+- `src ios/` — iOS-приложение (Capacitor) и сборка IPA в GitHub Actions;
 - `Rust src pc/` — исходники отдельной Rust-версии 1.4 (Rust OBT);
 - `src android/` — Android-проект: `AndroidManifest.xml`, `assets/`, `res/`,
   `src/`, `build.ps1`, `setup-sdk.ps1`.
