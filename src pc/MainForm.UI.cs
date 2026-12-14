@@ -387,11 +387,7 @@ namespace FlaminGif
             menu.ForeColor = Ui.Text;
             menu.Renderer = new MenuRenderer();
 
-            AddMenuItem(menu, "YouTube и другие сайты",
-                delegate { OpenMediaDownload(false); });
-            AddMenuItem(menu, "Музыка из Spotify",
-                delegate { OpenMediaDownload(true); });
-            AddMenuItem(menu, "Музыка из Яндекс Музыки",
+            AddMenuItem(menu, "Скачать видео и музыку",
                 delegate { OpenMediaDownload(false); });
 
             menu.Show(downloadsButton, new Point(0, downloadsButton.Height + Ui.P(4)));

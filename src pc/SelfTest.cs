@@ -909,6 +909,14 @@ namespace FlaminGif
                         SaveShot(game, shot);
                         Check("ui 2048 screenshot",
                             File.Exists(shot) && new FileInfo(shot).Length > 2000);
+                        MethodInfo processKey = typeof(Game2048Form).GetMethod(
+                            "ProcessCmdKey", BindingFlags.Instance | BindingFlags.NonPublic);
+                        Message keyMessage = Message.Create(game.Handle, 0x0100,
+                            (IntPtr)Keys.Right, IntPtr.Zero);
+                        object[] keyArgs = new object[] { keyMessage, Keys.Right };
+                        bool keyHandled = processKey != null &&
+                            (bool)processKey.Invoke(game, keyArgs);
+                        Check("2048 arrow keys handled", keyHandled);
                         game.Close();
                     }
                 }
@@ -964,6 +972,8 @@ namespace FlaminGif
                         {
                             return GetField(editor, "info") != null;
                         }, 10000);
+                        Application.DoEvents();
+                        System.Threading.Thread.Sleep(1200);
                         Application.DoEvents();
                         string shot = Path.Combine(work, "ui-editor-video.png");
                         SaveShot(editor, shot);

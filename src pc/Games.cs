@@ -1131,14 +1131,21 @@ namespace FlaminGif
             Invalidate();
         }
 
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            Keys key = keyData & Keys.KeyCode;
+            if (key == Keys.Left || key == Keys.A) { TryMove(-1, 0); return true; }
+            if (key == Keys.Right || key == Keys.D) { TryMove(1, 0); return true; }
+            if (key == Keys.Up || key == Keys.W) { TryMove(0, -1); return true; }
+            if (key == Keys.Down || key == Keys.S) { TryMove(0, 1); return true; }
+            if (key == Keys.Escape) { Close(); return true; }
+            return base.ProcessCmdKey(ref msg, keyData);
+        }
+
         protected override void OnKeyDown(KeyEventArgs e)
         {
             base.OnKeyDown(e);
-            if (e.KeyCode == Keys.Left || e.KeyCode == Keys.A) { TryMove(-1, 0); e.Handled = true; }
-            else if (e.KeyCode == Keys.Right || e.KeyCode == Keys.D) { TryMove(1, 0); e.Handled = true; }
-            else if (e.KeyCode == Keys.Up || e.KeyCode == Keys.W) { TryMove(0, -1); e.Handled = true; }
-            else if (e.KeyCode == Keys.Down || e.KeyCode == Keys.S) { TryMove(0, 1); e.Handled = true; }
-            else if (e.KeyCode == Keys.Escape) Close();
+            if (e.KeyCode == Keys.Escape) Close();
         }
 
         protected override void OnMouseDown(MouseEventArgs e)

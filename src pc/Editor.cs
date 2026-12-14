@@ -364,6 +364,7 @@ namespace FlaminGif
     {
         public Bitmap Image;
         public bool CropMode;
+        public string FrameOverlay = "";
 
         // Рамка кадрирования в долях от размера картинки (0–1).
         public RectangleF Crop = new RectangleF(0, 0, 1, 1);
@@ -409,6 +410,18 @@ namespace FlaminGif
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             g.DrawImage(Image, display);
+
+            if (!CropMode && FrameOverlay.Length > 0)
+            {
+                int pad = Ui.P(8);
+                Size text = TextRenderer.MeasureText(FrameOverlay, Ui.Bold);
+                Rectangle badge = new Rectangle(display.Left + Ui.P(8),
+                    display.Bottom - Ui.P(8) - text.Height - Ui.P(6),
+                    text.Width + Ui.P(14), text.Height + Ui.P(6));
+                using (SolidBrush dark = new SolidBrush(Color.FromArgb(190, 0, 0, 0)))
+                    g.FillRectangle(dark, badge);
+                Ui.Write(g, FrameOverlay, Ui.Bold, badge, Color.White, Ui.CenterMid);
+            }
 
             if (!CropMode) return;
 
@@ -749,6 +762,8 @@ namespace FlaminGif
         private bool isImage;
         private bool working;
         private int frameTicket;
+        private Timer liveFrameTimer;
+        private double liveFramePosition;
 
         public EditorForm()
         {
@@ -799,24 +814,38 @@ namespace FlaminGif
 
             range = new RangeBar();
             range.SetBounds(Ui.P(24), Ui.P(398), Ui.P(672), Ui.P(32));
-            range.Changed += delegate { UpdateRange(); };
+            liveFrameTimer = new Timer();
+            liveFrameTimer.Interval = 120;
+            liveFrameTimer.Tick += delegate
+            {
+                liveFrameTimer.Stop();
+                RequestFrame(liveFramePosition);
+            };
+            range.Changed += delegate
+            {
+                UpdateRange();
+                liveFramePosition = (range.LastHandle == 1 ? range.Start : range.End) * Duration();
+                liveFrameTimer.Stop();
+                liveFrameTimer.Start();
+            };
             range.Committed += delegate
             {
+                liveFrameTimer.Stop();
                 RequestFrame((range.LastHandle == 1 ? range.Start : range.End) * Duration());
             };
             Controls.Add(range);
 
-            rangeStartLabel = MakeLabel("Начало: 0,0 с", Ui.Small, Ui.Muted,
-                24, 436, 200, 18);
+            rangeStartLabel = MakeLabel("Начало: 0,0 с",
+                Ui.Small, Ui.Text, 24, 436, 216, 18);
             Controls.Add(rangeStartLabel);
 
-            rangeInfoLabel = MakeLabel("Выбрано: 0,0 с", Ui.Small, Ui.Muted,
-                248, 436, 200, 18);
+            rangeInfoLabel = MakeLabel("Выбрано: 0,0 с",
+                Ui.Small, Ui.Text, 248, 436, 240, 18);
             rangeInfoLabel.TextAlign = ContentAlignment.MiddleCenter;
             Controls.Add(rangeInfoLabel);
 
-            rangeEndLabel = MakeLabel("Конец: 0,0 с", Ui.Small, Ui.Muted,
-                472, 436, 224, 18);
+            rangeEndLabel = MakeLabel("Конец: 0,0 с",
+                Ui.Small, Ui.Text, 472, 436, 224, 18);
             rangeEndLabel.TextAlign = ContentAlignment.MiddleRight;
             Controls.Add(rangeEndLabel);
 
@@ -927,6 +956,12 @@ namespace FlaminGif
                 return;
             }
             StopPlayback(false);
+            if (liveFrameTimer != null)
+            {
+                liveFrameTimer.Stop();
+                liveFrameTimer.Dispose();
+                liveFrameTimer = null;
+            }
             if (preview.Image != null)
             {
                 preview.SetImage(null, false);
@@ -1026,6 +1061,7 @@ namespace FlaminGif
                 : (info != null && !info.Audio && path.Length > 0
                     ? "В этом файле нет звуковой дорожки — видео сохранится без звука."
                     : "Потяните бегунки, затем «Проверить» — фрагмент проиграется со звуком.");
+            if (photo && preview != null) preview.FrameOverlay = "";
             saveButton.Enabled = !working && CanSave();
             playButton.Enabled = !working && !preparing &&
                 !isImage && path.Length > 0 && Duration() > 0;
@@ -1079,6 +1115,12 @@ namespace FlaminGif
             rangeInfoLabel.Text = "Выбрано: " +
                 Fmt.Time(Math.Max(0, (range.End - range.Start) * duration)) +
                 " · " + Math.Max(1, lastFrame - firstFrame + 1) + " кадров";
+            if (preview != null)
+            {
+                int active = range.LastHandle == 1 ? firstFrame : lastFrame;
+                preview.FrameOverlay = "Кадр " + active;
+                preview.Invalidate();
+            }
         }
 
         private void UpdateSelection()

@@ -73,14 +73,14 @@ namespace FlaminGif
             Controls.Add(MakeLabel(
                 spotify
                     ? "Трек, альбом или плейлист · находим на YouTube и сохраняем в MP3 или WAV"
-                    : "YouTube, TikTok, SoundCloud, VK и другие сайты · нужен интернет",
+                    : "YouTube, TikTok, Spotify, Яндекс Музыка и другие сайты · одна ссылка",
                 Ui.Small, Ui.Muted, 24, 52, 512, 18));
 
             urlInput = new FlatInput();
             urlInput.SetBounds(Ui.P(24), Ui.P(84), Ui.P(400), Ui.P(40));
             urlInput.Placeholder = spotify
                 ? "https://open.spotify.com/track/…"
-                : "https://www.youtube.com/watch?v=…";
+                : "Ссылка YouTube, Spotify или Яндекс Музыки";
             urlInput.Box.KeyDown += delegate(object sender, KeyEventArgs e)
             {
                 if (e.KeyCode == Keys.Enter)
@@ -251,7 +251,7 @@ namespace FlaminGif
                 {
                     string text = Clipboard.GetText().Trim();
                     bool isSpotify = SpotifyLinks.LooksLike(text);
-                    if ((spotify && isSpotify) || (!spotify && !isSpotify && LooksLikeWeb(text)))
+                    if ((spotify && isSpotify) || (!spotify && LooksLikeWeb(text)))
                     {
                         urlInput.Value = text;
                     }
@@ -357,8 +357,10 @@ namespace FlaminGif
             }
             url = NormalizeLink(url);
             urlInput.Value = url;
+            bool isSpotify = SpotifyLinks.LooksLike(url);
             bool yandex = YandexLinks.LooksLike(url);
-            if (yandex && !spotify)
+            bool musicLink = isSpotify || yandex;
+            if (!spotify && musicLink)
             {
                 audio = true;
                 audioFormat = "mp3";
@@ -369,22 +371,16 @@ namespace FlaminGif
                 SetStatus("Это не похоже на ссылку.", true);
                 return;
             }
-            if (spotify && !SpotifyLinks.LooksLike(url))
+            if (spotify && !isSpotify)
             {
                 SetStatus("Нужна ссылка Spotify: трек, альбом или плейлист.", true);
                 return;
             }
             if (spotify && yandex)
             {
-                SetStatus("Это Яндекс Музыка — откройте «Скачать» → «YouTube и другие сайты».", true);
+                SetStatus("Это Яндекс Музыка — вставьте ссылку в «Скачать видео и музыку».", true);
                 return;
             }
-            if (!spotify && SpotifyLinks.LooksLike(url))
-            {
-                SetStatus("Это ссылка Spotify — закройте окно и выберите «Музыка из Spotify».", true);
-                return;
-            }
-
             if (string.IsNullOrEmpty(selectedFolder) || !Directory.Exists(selectedFolder))
             {
                 SetStatus("Выберите папку для сохранения.", true);
@@ -399,8 +395,7 @@ namespace FlaminGif
             progressBar.Visible = true;
             percentLabel.Visible = false;
             tiktokFolder = "";
-            SetStatus(spotify ? "Получаем список треков…"
-                : (yandex ? "Получаем данные Яндекс Музыки…" : "Готовимся…"), false);
+            SetStatus(spotify || musicLink ? "Получаем список треков…" : "Готовимся…", false);
 
             // TikTok качаем своим способом: yt-dlp часто упирается в блокировку.
             if (!spotify && TikTok.LooksLikeUrl(url))
@@ -418,7 +413,7 @@ namespace FlaminGif
 
             Task.Factory.StartNew(delegate
             {
-                return active.Download(captured, spotify, capturedAudio, capturedFormat,
+                return active.Download(captured, spotify || isSpotify, capturedAudio, capturedFormat,
                     folder, quality, ReportProgress);
             }).ContinueWith(delegate(Task<List<string>> task)
             {
