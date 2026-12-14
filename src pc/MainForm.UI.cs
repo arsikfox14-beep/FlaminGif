@@ -34,6 +34,7 @@ namespace FlaminGif
         private IconButton gifToolsButton;
         private IconButton discordButton;
         private IconButton donateButton;
+        private IconButton bellButton;
         private InfoBadge infoBadge;
         private ToolTip headerTip;
 
@@ -101,7 +102,12 @@ namespace FlaminGif
             Controls.Add(Lbl("видео и картинки → GIF",
                 Ui.Small, Ui.Muted, 71, 36, 300, 18));
             Controls.Add(Lbl("v" + Program.Version + " · локально", Ui.Tiny, Ui.Faint,
-                516, 24, 168, 18, ContentAlignment.MiddleRight));
+                480, 24, 168, 18, ContentAlignment.MiddleRight));
+
+            bellButton = new IconButton(IconKind.Bell);
+            bellButton.SetBounds(Ui.P(652), Ui.P(16), Ui.P(32), Ui.P(32));
+            bellButton.Click += delegate { ShowAnnouncements(); };
+            Controls.Add(bellButton);
 
             gameButton = new IconButton(IconKind.Gamepad);
             gameButton.SetBounds(Ui.P(688), Ui.P(16), Ui.P(32), Ui.P(32));
@@ -144,13 +150,15 @@ namespace FlaminGif
             headerTip.SetToolTip(gifToolsButton, Loc.T("GIF-инструменты · кадры и сборка"));
             headerTip.SetToolTip(downloadsButton, Loc.T("Скачать видео, музыку или TikTok"));
             headerTip.SetToolTip(settingsButton, Loc.T("Настройки · тема оформления"));
+            headerTip.SetToolTip(bellButton, Loc.T("Объявления"));
             headerTip.SetToolTip(discordButton, Loc.T("Discord — чат сообщества"));
             headerTip.SetToolTip(donateButton, Loc.T("Поддержать проект · Donate"));
 
             const string credits =
-                "Coders - deepseek v4.1 flash 1017, arsikfox14\n" +
-                "testers - dismasdismavich, sosiska_0, d.i.0\n" +
-                "donaters - none";
+                "Coder: deepseek v4.1 flash 1017, arsikfox14\n" +
+                "Alpha-tester: dismasdismavich\n" +
+                "Beta-tester: sosiska_0, d.i.0, fagy0gurt\n" +
+                "Donaters: none";
             infoBadge = new InfoBadge();
             infoBadge.InfoText = credits;
             infoBadge.SetBounds(Ui.P(914), Ui.P(552), Ui.P(22), Ui.P(22));
@@ -383,6 +391,8 @@ namespace FlaminGif
                 delegate { OpenMediaDownload(false); });
             AddMenuItem(menu, "Музыка из Spotify",
                 delegate { OpenMediaDownload(true); });
+            AddMenuItem(menu, "Музыка из Яндекс Музыки",
+                delegate { OpenMediaDownload(false); });
 
             menu.Show(downloadsButton, new Point(0, downloadsButton.Height + Ui.P(4)));
         }

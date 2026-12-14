@@ -1068,10 +1068,17 @@ namespace FlaminGif
         {
             if (isImage || info == null) return;
             double duration = Duration();
-            rangeStartLabel.Text = "Начало: " + Fmt.Time(range.Start * duration);
-            rangeEndLabel.Text = "Конец: " + Fmt.Time(range.End * duration);
+            double fps = info.Fps > 0 ? info.Fps : 25;
+            int firstFrame = (int)Math.Floor(range.Start * duration * fps) + 1;
+            int lastFrame = Math.Max(firstFrame,
+                (int)Math.Round(range.End * duration * fps));
+            rangeStartLabel.Text = "Начало: " + Fmt.Time(range.Start * duration) +
+                " · кадр " + firstFrame;
+            rangeEndLabel.Text = "Конец: " + Fmt.Time(range.End * duration) +
+                " · кадр " + lastFrame;
             rangeInfoLabel.Text = "Выбрано: " +
-                Fmt.Time(Math.Max(0, (range.End - range.Start) * duration));
+                Fmt.Time(Math.Max(0, (range.End - range.Start) * duration)) +
+                " · " + Math.Max(1, lastFrame - firstFrame + 1) + " кадров";
         }
 
         private void UpdateSelection()

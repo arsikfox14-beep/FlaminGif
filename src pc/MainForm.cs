@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Diagnostics;
 using System.Drawing;
@@ -14,6 +15,7 @@ namespace FlaminGif
     {
         private bool ffmpegReady;
         private bool busy;
+        private List<Announcement> announcements = new List<Announcement>();
         private string sourcePath;
         private VideoInfo info;
         private string resultPath;
@@ -477,7 +479,67 @@ namespace FlaminGif
             {
                 LoadVideo(args[1]);
             }
+            LoadAnnouncements();
             if (!Program.SelfTestMode) CheckUpdatesOnStart();
+        }
+
+        /* ---------------------------------------------------------- Объявления */
+
+        private void LoadAnnouncements()
+        {
+            if (Program.SelfTestMode) return;
+            Task.Factory.StartNew(delegate { return Announcements.Fetch(); })
+                .ContinueWith(delegate(Task<List<Announcement>> task)
+                {
+                    if (IsDisposed || !IsHandleCreated) return;
+                    try
+                    {
+                        BeginInvoke((MethodInvoker)delegate
+                        {
+                            ApplyAnnouncements(task.Result);
+                        });
+                    }
+                    catch { }
+                });
+        }
+
+        private void ApplyAnnouncements(List<Announcement> items)
+        {
+            if (IsDisposed) return;
+            announcements = items ?? new List<Announcement>();
+            HashSet<string> seen = Announcements.SeenIds();
+            int unread = 0;
+            for (int i = 0; i < announcements.Count; i++)
+                if (!seen.Contains(announcements[i].Id)) unread++;
+
+            if (bellButton != null)
+            {
+                bellButton.Badge = unread > 0;
+                bellButton.Invalidate();
+            }
+            if (headerTip != null && bellButton != null)
+            {
+                headerTip.SetToolTip(bellButton, unread > 0
+                    ? "Объявления · " + unread + " новых"
+                    : "Объявления");
+            }
+        }
+
+        private void ShowAnnouncements()
+        {
+            List<Announcement> items = announcements ?? new List<Announcement>();
+            using (AnnouncementsForm form = new AnnouncementsForm(items))
+            {
+                form.ShowDialog(this);
+            }
+            Announcements.MarkSeen(items);
+            if (bellButton != null)
+            {
+                bellButton.Badge = false;
+                bellButton.Invalidate();
+            }
+            if (headerTip != null && bellButton != null)
+                headerTip.SetToolTip(bellButton, "Объявления");
         }
 
         /* ------------------------------------------------------------ Обновления */

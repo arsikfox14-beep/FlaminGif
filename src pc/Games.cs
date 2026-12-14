@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -945,6 +945,296 @@ namespace FlaminGif
         }
     }
 
+    /* ---------------------------------------------------------------- 2048 */
+
+    internal sealed class Game2048
+    {
+        public const int Size = 4;
+
+        private readonly int[] cells = new int[Size * Size];
+        private readonly Random rng = new Random();
+
+        public int Score { get; private set; }
+        public bool Over { get; private set; }
+
+        public int this[int x, int y]
+        {
+            get { return cells[y * Size + x]; }
+        }
+
+        public void Reset()
+        {
+            Array.Clear(cells, 0, cells.Length);
+            Score = 0;
+            Over = false;
+            AddTile();
+            AddTile();
+        }
+
+        /// <summary>Сдвиг: -1 влево/вверх, 1 вправо/вниз. true — поле изменилось.</summary>
+        public bool Move(int dx, int dy)
+        {
+            if (Over) return false;
+            bool changed = false;
+            for (int line = 0; line < Size; line++)
+            {
+                int[] values = new int[Size];
+                for (int i = 0; i < Size; i++)
+                {
+                    int x, y;
+                    if (dx != 0)
+                    {
+                        x = dx > 0 ? Size - 1 - i : i;
+                        y = line;
+                    }
+                    else
+                    {
+                        x = line;
+                        y = dy > 0 ? Size - 1 - i : i;
+                    }
+                    values[i] = cells[y * Size + x];
+                }
+
+                int[] merged = new int[Size];
+                int count = 0;
+                for (int i = 0; i < Size; i++)
+                {
+                    if (values[i] == 0) continue;
+                    if (i + 1 < Size && values[i] == values[i + 1])
+                    {
+                        int value = values[i] * 2;
+                        merged[count++] = value;
+                        Score += value;
+                        i++;
+                    }
+                    else
+                    {
+                        merged[count++] = values[i];
+                    }
+                }
+
+                for (int i = 0; i < Size; i++)
+                {
+                    int x, y;
+                    if (dx != 0)
+                    {
+                        x = dx > 0 ? Size - 1 - i : i;
+                        y = line;
+                    }
+                    else
+                    {
+                        x = line;
+                        y = dy > 0 ? Size - 1 - i : i;
+                    }
+                    int before = cells[y * Size + x];
+                    if (before != merged[i]) changed = true;
+                    cells[y * Size + x] = merged[i];
+                }
+            }
+
+            if (changed)
+            {
+                AddTile();
+                CheckOver();
+            }
+            return changed;
+        }
+
+        private void AddTile()
+        {
+            List<int> free = new List<int>();
+            for (int i = 0; i < cells.Length; i++)
+                if (cells[i] == 0) free.Add(i);
+            if (free.Count == 0) return;
+            int pick = free[rng.Next(free.Count)];
+            cells[pick] = rng.Next(10) == 0 ? 4 : 2;
+        }
+
+        private void CheckOver()
+        {
+            for (int y = 0; y < Size; y++)
+            {
+                for (int x = 0; x < Size; x++)
+                {
+                    int v = cells[y * Size + x];
+                    if (v == 0) return;
+                    if (x + 1 < Size && cells[y * Size + x + 1] == v) return;
+                    if (y + 1 < Size && cells[(y + 1) * Size + x] == v) return;
+                }
+            }
+            Over = true;
+        }
+    }
+
+    internal sealed class Game2048Form : ThemedForm
+    {
+        private readonly Game2048 game = new Game2048();
+        private readonly int cell;
+        private readonly Rectangle board;
+        private readonly PillButton restartButton;
+
+        private int best;
+        private Point? dragStart;
+
+        public Game2048Form()
+        {
+            cell = Ui.P(72);
+            board = new Rectangle(Ui.P(38), Ui.P(110),
+                Game2048.Size * cell, Game2048.Size * cell);
+
+            Text = "2048 — " + Program.AppName;
+            BackColor = Ui.Bg;
+            Font = Ui.Base;
+            ClientSize = new Size(board.Right + Ui.P(38), board.Bottom + Ui.P(92));
+            FormBorderStyle = FormBorderStyle.FixedSingle;
+            MaximizeBox = false;
+            MinimizeBox = false;
+            ShowInTaskbar = false;
+            StartPosition = FormStartPosition.CenterParent;
+            KeyPreview = true;
+            DoubleBuffered = true;
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+
+            best = AppSettings.GetInt("2048.best", 0);
+            game.Reset();
+
+            restartButton = new PillButton();
+            restartButton.Ghost = true;
+            restartButton.Text = "Заново";
+            restartButton.Font = Ui.Small;
+            restartButton.SetBounds(board.X, board.Bottom + Ui.P(14), board.Width, Ui.P(40));
+            restartButton.Click += delegate { Restart(); };
+            Controls.Add(restartButton);
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            Ui.ApplyTitleBar(Handle);
+        }
+
+        private void Restart()
+        {
+            game.Reset();
+            dragStart = null;
+            Invalidate();
+        }
+
+        private void TryMove(int dx, int dy)
+        {
+            if (!game.Move(dx, dy)) return;
+            if (game.Score > best)
+            {
+                best = game.Score;
+                AppSettings.Set("2048.best", best.ToString());
+            }
+            Invalidate();
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            if (e.KeyCode == Keys.Left || e.KeyCode == Keys.A) { TryMove(-1, 0); e.Handled = true; }
+            else if (e.KeyCode == Keys.Right || e.KeyCode == Keys.D) { TryMove(1, 0); e.Handled = true; }
+            else if (e.KeyCode == Keys.Up || e.KeyCode == Keys.W) { TryMove(0, -1); e.Handled = true; }
+            else if (e.KeyCode == Keys.Down || e.KeyCode == Keys.S) { TryMove(0, 1); e.Handled = true; }
+            else if (e.KeyCode == Keys.Escape) Close();
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.Button == MouseButtons.Left && board.Contains(e.Location))
+                dragStart = e.Location;
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            if (dragStart == null) return;
+            Point from = dragStart.Value;
+            dragStart = null;
+            int dx = e.Location.X - from.X;
+            int dy = e.Location.Y - from.Y;
+            if (Math.Abs(dx) < Ui.P(22) && Math.Abs(dy) < Ui.P(22)) return;
+            if (Math.Abs(dx) > Math.Abs(dy)) TryMove(dx > 0 ? 1 : -1, 0);
+            else TryMove(0, dy > 0 ? 1 : -1);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+
+            Ui.Write(g, "2048", Ui.H1,
+                new Rectangle(Ui.P(38), Ui.P(12), Ui.P(120), Ui.P(30)), Ui.Text, Ui.LeftMid);
+            Ui.Write(g, "Стрелки или WASD · на телефоне — свайп по полю", Ui.Tiny,
+                new Rectangle(Ui.P(38), Ui.P(46), board.Width, Ui.P(18)),
+                Ui.Faint, Ui.LeftMid);
+            Ui.Write(g, "Счёт: " + game.Score + "   ·   рекорд: " + best, Ui.Small,
+                new Rectangle(Ui.P(38), Ui.P(76), board.Width, Ui.P(18)),
+                game.Over ? Ui.Bad : Ui.Muted,
+                TextFormatFlags.Right | TextFormatFlags.VerticalCenter |
+                TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
+
+            using (GraphicsPath path = Ui.Round(board, Ui.P(12)))
+            {
+                using (SolidBrush brush = new SolidBrush(Ui.SurfaceColor(Ui.Card)))
+                    g.FillPath(brush, path);
+                g.SetClip(path);
+                for (int y = 0; y < Game2048.Size; y++)
+                    for (int x = 0; x < Game2048.Size; x++)
+                        DrawCell(g, x, y);
+                g.ResetClip();
+                Ui.StrokeRound(g, board, Ui.P(12), Ui.Border, 1f);
+            }
+
+            if (game.Over)
+            {
+                Rectangle overlay = new Rectangle(board.X, board.Y + board.Height / 2 - Ui.P(44),
+                    board.Width, Ui.P(88));
+                using (SolidBrush veil = new SolidBrush(Color.FromArgb(205, Ui.Card)))
+                    g.FillRectangle(veil, overlay);
+                Ui.Write(g, "Игра окончена", Ui.H2, overlay, Ui.Bad, Ui.CenterMid);
+                Ui.Write(g, "Нажми «Заново»", Ui.Small,
+                    new Rectangle(overlay.X, overlay.Y + Ui.P(34), overlay.Width, Ui.P(22)),
+                    Ui.Muted, Ui.CenterMid);
+            }
+        }
+
+        private void DrawCell(Graphics g, int x, int y)
+        {
+            Rectangle c = new Rectangle(board.X + x * cell, board.Y + y * cell, cell, cell);
+            Rectangle inner = new Rectangle(c.X + Ui.P(4), c.Y + Ui.P(4),
+                Math.Max(1, c.Width - Ui.P(8)), Math.Max(1, c.Height - Ui.P(8)));
+            int value = game[x, y];
+            if (value == 0)
+            {
+                Ui.FillRound(g, inner, Ui.P(8), Ui.Bg);
+                Ui.StrokeRound(g, inner, Ui.P(8), Ui.Border, 1f);
+                return;
+            }
+
+            double power = Math.Log(value, 2);
+            double amount = Math.Min(0.86, 0.18 + Math.Max(0, power - 1) * 0.075);
+            Color fill = Blend(Ui.Card, Ui.Accent, amount);
+            Color ink = amount > 0.55 ? Ui.OnAccent : Ui.Text;
+            Ui.FillRound(g, inner, Ui.P(8), fill);
+
+            Font font = value >= 1000 ? Ui.Semi : (value >= 100 ? Ui.H2 : Ui.H1);
+            Ui.Write(g, value.ToString(), font, inner, ink, Ui.CenterMid);
+        }
+
+        private static Color Blend(Color a, Color b, double t)
+        {
+            t = Math.Max(0, Math.Min(1, t));
+            return Color.FromArgb(
+                (int)Math.Round(a.R + (b.R - a.R) * t),
+                (int)Math.Round(a.G + (b.G - a.G) * t),
+                (int)Math.Round(a.B + (b.B - a.B) * t));
+        }
+    }
+
     /* ------------------------------------------------------------- Выбор игры */
 
     internal sealed class GamesForm : ThemedForm
@@ -954,7 +1244,7 @@ namespace FlaminGif
             Text = "Игры — " + Program.AppName;
             BackColor = Ui.Bg;
             Font = Ui.Base;
-            ClientSize = new Size(Ui.P(340), Ui.P(244));
+            ClientSize = new Size(Ui.P(340), Ui.P(294));
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             MinimizeBox = false;
@@ -978,6 +1268,10 @@ namespace FlaminGif
             AddGame("Блок Бласт", 172, delegate
             {
                 using (BlockBlastForm game = new BlockBlastForm()) ShowGame(game);
+            });
+            AddGame("2048", 222, delegate
+            {
+                using (Game2048Form game = new Game2048Form()) ShowGame(game);
             });
         }
 

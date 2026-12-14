@@ -357,6 +357,13 @@ namespace FlaminGif
             }
             url = NormalizeLink(url);
             urlInput.Value = url;
+            bool yandex = YandexLinks.LooksLike(url);
+            if (yandex && !spotify)
+            {
+                audio = true;
+                audioFormat = "mp3";
+                UpdateFormat();
+            }
             if (!LooksLikeWeb(url) && !url.StartsWith("spotify:", StringComparison.OrdinalIgnoreCase))
             {
                 SetStatus("Это не похоже на ссылку.", true);
@@ -365,6 +372,11 @@ namespace FlaminGif
             if (spotify && !SpotifyLinks.LooksLike(url))
             {
                 SetStatus("Нужна ссылка Spotify: трек, альбом или плейлист.", true);
+                return;
+            }
+            if (spotify && yandex)
+            {
+                SetStatus("Это Яндекс Музыка — откройте «Скачать» → «YouTube и другие сайты».", true);
                 return;
             }
             if (!spotify && SpotifyLinks.LooksLike(url))
@@ -387,7 +399,8 @@ namespace FlaminGif
             progressBar.Visible = true;
             percentLabel.Visible = false;
             tiktokFolder = "";
-            SetStatus(spotify ? "Получаем список треков…" : "Готовимся…", false);
+            SetStatus(spotify ? "Получаем список треков…"
+                : (yandex ? "Получаем данные Яндекс Музыки…" : "Готовимся…"), false);
 
             // TikTok качаем своим способом: yt-dlp часто упирается в блокировку.
             if (!spotify && TikTok.LooksLikeUrl(url))

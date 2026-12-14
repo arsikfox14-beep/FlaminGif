@@ -376,9 +376,202 @@ namespace FlaminGif
         }
     }
 
-    internal sealed class MediaDownloader
+    /// <summary>
+    /// Яндекс Музыка: публичный API отдаёт метаданные трека/альбома/плейлиста
+    /// без авторизации. Сам трек ищем на YouTube — как со Spotify, потому что
+    /// прямая ссылка на MP3 требует токен пользователя.
+    /// </summary>
+    internal static class YandexLinks
     {
-        private static readonly Regex Progress = new Regex(
+        private static readonly Regex TrackLink = new Regex(
+            @"music\.yandex\.(?:ru|com|kz|by|ua)/(?:intl-[a-z-]+/)?album/(\d+)/track/(\d+)",
+            RegexOptions.IgnoreCase);
+        private static readonly Regex AlbumLink = new Regex(
+            @"music\.yandex\.(?:ru|com|kz|by|ua)/(?:intl-[a-z-]+/)?album/(\d+)(?:[/?#]|$)",
+            RegexOptions.IgnoreCase);
+        private static readonly Regex PlaylistLink = new Regex(
+            @"music\.yandex\.(?:ru|com|kz|by|ua)/(?:intl-[a-z-]+/)?users/([^/]+)/playlists/(\d+)",
+            RegexOptions.IgnoreCase);
+
+        static YandexLinks()
+        {
+            try
+            {
+                ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+            }
+            catch { }
+        }
+
+        public static bool LooksLike(string url)
+        {
+            return !string.IsNullOrEmpty(url) &&
+                url.IndexOf("music.yandex.", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        public static SpotifySelection ResolveSelection(string url, Action<int, string> report)
+        {
+            report(-1, "Получаем данные Яндекс Музыки…");
+            SpotifySelection selection = new SpotifySelection();
+            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            Match track = TrackLink.Match(url);
+            if (track.Success)
+            {
+                Dictionary<string, object> root = Fetch(
+                    "https://api.music.yandex.net/tracks/" + track.Groups[2].Value);
+                object[] list = Get(root, "result") as object[];
+                Dictionary<string, object> item = list != null && list.Length > 0
+                    ? list[0] as Dictionary<string, object> : null;
+                AddTrack(selection.Tracks, seen, item, "");
+                if (selection.Tracks.Count == 0)
+                    throw new ConversionException("Не удалось прочитать трек Яндекс Музыки.");
+                return selection;
+            }
+
+            Match playlist = PlaylistLink.Match(url);
+            if (playlist.Success)
+            {
+                string api = "https://api.music.yandex.net/users/" +
+                    Uri.EscapeDataString(playlist.Groups[1].Value) +
+                    "/playlists/" + playlist.Groups[2].Value;
+                Dictionary<string, object> root = Fetch(api);
+                Dictionary<string, object> result = Get(root, "result") as Dictionary<string, object>;
+                if (result == null)
+                    throw new ConversionException("Не удалось прочитать плейлист Яндекс Музыки.");
+                selection.CollectionName = Str(Get(result, "title")).Trim();
+                object[] tracks = Get(result, "tracks") as object[];
+                if (tracks != null)
+                {
+                    for (int i = 0; i < tracks.Length; i++)
+                    {
+                        Dictionary<string, object> item = tracks[i] as Dictionary<string, object>;
+                        AddTrack(selection.Tracks, seen, item, "");
+                    }
+                }
+                if (selection.Tracks.Count == 0)
+                    throw new ConversionException("В плейлисте Яндекс Музыки не нашлось треков.");
+                if (selection.CollectionName.Length == 0)
+                    selection.CollectionName = "Плейлист Яндекс Музыки";
+                return selection;
+            }
+
+            Match album = AlbumLink.Match(url);
+            if (album.Success)
+            {
+                Dictionary<string, object> root = Fetch(
+                    "https://api.music.yandex.net/albums/" + album.Groups[1].Value + "/with-tracks");
+                Dictionary<string, object> result = Get(root, "result") as Dictionary<string, object>;
+                if (result == null)
+                    throw new ConversionException("Не удалось прочитать альбом Яндекс Музыки.");
+                selection.CollectionName = Str(Get(result, "title")).Trim();
+                string albumArtist = JoinArtists(result);
+                object[] volumes = Get(result, "volumes") as object[];
+                if (volumes != null)
+                {
+                    for (int v = 0; v < volumes.Length; v++)
+                    {
+                        object[] tracks = volumes[v] as object[];
+                        if (tracks == null) continue;
+                        for (int i = 0; i < tracks.Length; i++)
+                        {
+                            Dictionary<string, object> item = tracks[i] as Dictionary<string, object>;
+                            AddTrack(selection.Tracks, seen, item, albumArtist);
+                        }
+                    }
+                }
+                if (selection.Tracks.Count == 0)
+                    throw new ConversionException("В альбоме Яндекс Музыки не нашлось треков.");
+                if (selection.CollectionName.Length == 0)
+                    selection.CollectionName = "Альбом Яндекс Музыки";
+                return selection;
+            }
+
+            throw new ConversionException(
+                "Это не похоже на ссылку Яндекс Музыки (трек, альбом или плейлист).");
+        }
+
+        private static void AddTrack(List<MediaTrack> tracks, HashSet<string> seen,
+            Dictionary<string, object> item, string fallbackArtist)
+        {
+            if (item == null) return;
+            string title = Str(Get(item, "title")).Trim();
+            string artist = JoinArtists(item);
+            if (artist.Length == 0) artist = fallbackArtist;
+            if (title.Length == 0) return;
+            string key = (artist + "|" + title).ToLowerInvariant();
+            if (!seen.Add(key)) return;
+
+            MediaTrack track = new MediaTrack();
+            track.Title = title;
+            track.Artist = artist;
+            track.DurationMs = Int(Get(item, "durationMs"));
+            tracks.Add(track);
+        }
+
+        private static string JoinArtists(Dictionary<string, object> item)
+        {
+            object[] artists = Get(item, "artists") as object[];
+            if (artists == null || artists.Length == 0) return "";
+            List<string> names = new List<string>();
+            for (int i = 0; i < artists.Length; i++)
+            {
+                Dictionary<string, object> artist = artists[i] as Dictionary<string, object>;
+                if (artist == null) continue;
+                string name = Str(Get(artist, "name")).Trim();
+                if (name.Length > 0) names.Add(name);
+            }
+            return string.Join(", ", names.ToArray());
+        }
+
+        private static Dictionary<string, object> Fetch(string url)
+        {
+            HttpWebRequest request = (HttpWebRequest)WebRequest.Create(url);
+            request.Method = "GET";
+            request.Timeout = 20000;
+            request.ReadWriteTimeout = 20000;
+            request.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)";
+            request.Accept = "application/json";
+            try
+            {
+                using (HttpWebResponse response = (HttpWebResponse)request.GetResponse())
+                using (StreamReader reader = new StreamReader(
+                    response.GetResponseStream(), Encoding.UTF8))
+                {
+                    JavaScriptSerializer serializer = new JavaScriptSerializer();
+                    serializer.MaxJsonLength = 16 * 1024 * 1024;
+                    return serializer.DeserializeObject(reader.ReadToEnd())
+                        as Dictionary<string, object>;
+                }
+            }
+            catch (Exception ex)
+            {
+                throw new ConversionException(
+                    "Не удалось открыть Яндекс Музыку: " + ex.Message);
+            }
+        }
+
+        private static object Get(Dictionary<string, object> map, string key)
+        {
+            if (map == null) return null;
+            object value;
+            return map.TryGetValue(key, out value) ? value : null;
+        }
+
+        private static string Str(object value)
+        {
+            return value == null ? "" : Convert.ToString(value, CultureInfo.InvariantCulture);
+        }
+
+        private static int Int(object value)
+        {
+            if (value == null) return 0;
+            try { return Convert.ToInt32(value, CultureInfo.InvariantCulture); }
+            catch { return 0; }
+        }
+    }
+
+    internal sealed class MediaDownloader
+    {        private static readonly Regex Progress = new Regex(
             @"^\[download\]\s+([0-9]+(?:\.[0-9]+)?)%", RegexOptions.Compiled);
 
         private readonly object gate = new object();
@@ -429,9 +622,18 @@ namespace FlaminGif
 
             List<MediaTrack> tracks;
             string collectionName = "";
-            if (spotify)
+            bool yandex = YandexLinks.LooksLike(url);
+            if (yandex)
             {
-                SpotifySelection selection = SpotifyLinks.ResolveSelection(url, report);
+                audio = true;
+                if (string.IsNullOrEmpty(audioFormat)) audioFormat = "mp3";
+            }
+            bool music = spotify || yandex;
+            if (music)
+            {
+                SpotifySelection selection = spotify
+                    ? SpotifyLinks.ResolveSelection(url, report)
+                    : YandexLinks.ResolveSelection(url, report);
                 tracks = selection.Tracks;
                 collectionName = selection.CollectionName;
             }
@@ -467,7 +669,7 @@ namespace FlaminGif
 
                 MediaTrack track = tracks[i];
                 string target;
-                if (spotify)
+                if (music)
                 {
                     report(-1, total > 1
                         ? "Ищем на YouTube " + (i + 1) + " из " + total + " · " + track.Title
@@ -482,7 +684,7 @@ namespace FlaminGif
 
                 int index = i;
                 string stage;
-                if (spotify)
+                if (music)
                 {
                     stage = total > 1
                         ? "Скачиваем " + (i + 1) + " из " + total + " · " + track.Title
@@ -509,7 +711,7 @@ namespace FlaminGif
                 }
                 catch (ConversionException ex)
                 {
-                    if (!spotify) throw;
+                    if (!music) throw;
                     failed++;
                     lastError = ex.Message;
                     report(total > 1 ? (int)Math.Round((index + 1) * 100.0 / total) : 100,
@@ -525,12 +727,21 @@ namespace FlaminGif
                         ? lastError
                         : "Ничего не скачалось.");
                 }
-                if (failed > 0 && spotify)
+                if (failed > 0 && music)
                 {
                     report(100, "Готово, пропущено треков: " + failed);
                 }
                 return new List<string>(files);
             }
+        }
+
+        private static bool IsYouTubeTarget(string target)
+        {
+            if (string.IsNullOrEmpty(target)) return false;
+            string value = target.ToLowerInvariant();
+            return value.StartsWith("ytsearch") ||
+                value.IndexOf("youtube.com", StringComparison.Ordinal) >= 0 ||
+                value.IndexOf("youtu.be", StringComparison.Ordinal) >= 0;
         }
 
         private string FindTarget(MediaTrack track)
@@ -820,7 +1031,13 @@ namespace FlaminGif
                 "flamingif-" + Guid.NewGuid().ToString("N") + ".txt");
 
             List<Attempt> attempts = new List<Attempt>();
-            if (audio)
+            if (!IsYouTubeTarget(target))
+            {
+                // Яндекс Музыка, SoundCloud, VK и прочие сайты не требуют
+                // перебора YouTube-клиентов и cookies — одного прохода хватит.
+                attempts.Add(new Attempt(audio ? null : QualityCombinedFormat(quality), null));
+            }
+            else if (audio)
             {
                 attempts.Add(new Attempt(null, null));
                 attempts.Add(new Attempt(null, "youtube:player_client=tv_embedded"));

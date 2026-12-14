@@ -19,7 +19,8 @@ namespace FlaminGif
         Download,
         Settings,
         Discord,
-        Donate
+        Donate,
+        Bell
     }
 
     /// <summary>
@@ -122,6 +123,7 @@ namespace FlaminGif
     internal sealed class IconButton : UiControl
     {
         public readonly IconKind Kind;
+        public bool Badge;
 
         private bool hover;
         private bool down;
@@ -344,6 +346,24 @@ namespace FlaminGif
                         }
                     }
                 }
+                else if (Kind == IconKind.Bell)
+                {
+                    float u = unit * 1.02f;
+                    float top = cy - u * 0.95f;
+                    float baseY = cy + u * 0.55f;
+                    using (GraphicsPath dome = new GraphicsPath())
+                    {
+                        dome.AddArc(cx - u * 0.62f, top, u * 1.24f, u * 1.5f, 180, 180);
+                        g.DrawPath(pen, dome);
+                    }
+                    g.DrawLine(pen, cx - u * 0.62f, cy - u * 0.20f,
+                        cx - u * 0.62f, baseY);
+                    g.DrawLine(pen, cx + u * 0.62f, cy - u * 0.20f,
+                        cx + u * 0.62f, baseY);
+                    g.DrawLine(pen, cx - u * 0.78f, baseY, cx + u * 0.78f, baseY);
+                    g.DrawEllipse(pen, cx - u * 0.18f, baseY + u * 0.10f,
+                        u * 0.36f, u * 0.36f);
+                }
                 else
                 {
                     float outer = unit * 0.98f;
@@ -367,6 +387,17 @@ namespace FlaminGif
                         g.FillEllipse(holeBrush, cx - hole, cy - hole, hole * 2, hole * 2);
                     }
                 }
+            }
+
+            if (Badge && Enabled)
+            {
+                float size = Ui.P(8);
+                float x = Width - size - Ui.P(3);
+                float y = Ui.P(3);
+                using (SolidBrush dot = new SolidBrush(Ui.Bad))
+                    g.FillEllipse(dot, x, y, size, size);
+                using (Pen ring = new Pen(fill, Math.Max(1f, Ui.P(1.2f))))
+                    g.DrawEllipse(ring, x, y, size, size);
             }
         }
     }

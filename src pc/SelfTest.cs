@@ -632,6 +632,52 @@ namespace FlaminGif
                             infoBadge.Top >= Ui.P(550) &&
                             infoBadge.Bottom <= form.ClientSize.Height - Ui.P(2));
 
+                        IconButton bell = GetField(form, "bellButton") as IconButton;
+                        Check("ui announcements bell",
+                            bell != null && bell.Kind == IconKind.Bell &&
+                            bell.Left == Ui.P(652) && bell.Visible);
+
+                        List<Announcement> parsedAnnouncements = Announcements.Parse(
+                            "{\"announcements\":[{\"id\":\"a1\",\"date\":\"2026-12-14\"," +
+                            "\"title\":\"FlaminGif 5.5\",\"text\":\"Test\"}]}");
+                        Check("announcements parse",
+                            parsedAnnouncements.Count == 1 &&
+                            parsedAnnouncements[0].Id == "a1" &&
+                            parsedAnnouncements[0].Title == "FlaminGif 5.5");
+
+                        try
+                        {
+                            using (AnnouncementsForm annForm =
+                                new AnnouncementsForm(parsedAnnouncements))
+                            {
+                                annForm.StartPosition = FormStartPosition.Manual;
+                                annForm.Location = new Point(-4000, -4000);
+                                annForm.Show();
+                                Application.DoEvents();
+                                string shot = Path.Combine(work, "ui-announcements.png");
+                                SaveShot(annForm, shot);
+                                Check("ui announcements screenshot",
+                                    File.Exists(shot) && new FileInfo(shot).Length > 2000);
+                                annForm.Close();
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            Check("ui announcements screenshot", false);
+                            Line("  announcements ui error: " + ex.Message);
+                        }
+
+                        Game2048 newGame = new Game2048();
+                        newGame.Reset();
+                        int filled = 0;
+                        for (int gy = 0; gy < Game2048.Size; gy++)
+                            for (int gx = 0; gx < Game2048.Size; gx++)
+                                if (newGame[gx, gy] != 0) filled++;
+                        Check("2048 starts with two tiles", filled == 2);
+                        Check("yandex music link detect",
+                            YandexLinks.LooksLike("https://music.yandex.ru/album/540508/track/4878838") &&
+                            !YandexLinks.LooksLike("https://www.youtube.com/watch?v=abc"));
+
                         Invoke(form, "ShowCredits");
                         Application.DoEvents();
                         CreditsForm creditsForm = GetField(form, "credits") as CreditsForm;
@@ -853,6 +899,28 @@ namespace FlaminGif
                 try
                 {
                     Ui.SetDark(true);
+                    using (Game2048Form game = new Game2048Form())
+                    {
+                        game.StartPosition = FormStartPosition.Manual;
+                        game.Location = new Point(-4000, -4000);
+                        game.Show();
+                        Application.DoEvents();
+                        string shot = Path.Combine(work, "ui-2048.png");
+                        SaveShot(game, shot);
+                        Check("ui 2048 screenshot",
+                            File.Exists(shot) && new FileInfo(shot).Length > 2000);
+                        game.Close();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Check("ui 2048 screenshot", false);
+                    Line("  2048 ui error: " + ex.Message);
+                }
+
+                try
+                {
+                    Ui.SetDark(true);
                     using (EditorForm editor = new EditorForm())
                     {
                         editor.StartPosition = FormStartPosition.Manual;
@@ -880,6 +948,39 @@ namespace FlaminGif
                 {
                     Check("ui editor screenshot", false);
                     Line("  editor ui error: " + ex.Message);
+                }
+
+                try
+                {
+                    Ui.SetDark(true);
+                    using (EditorForm editor = new EditorForm())
+                    {
+                        editor.StartPosition = FormStartPosition.Manual;
+                        editor.Location = new Point(-4000, -4000);
+                        editor.Show();
+                        Application.DoEvents();
+                        Invoke(editor, "LoadFile", sample);
+                        WaitUntil(delegate
+                        {
+                            return GetField(editor, "info") != null;
+                        }, 10000);
+                        Application.DoEvents();
+                        string shot = Path.Combine(work, "ui-editor-video.png");
+                        SaveShot(editor, shot);
+                        Check("ui editor video screenshot",
+                            File.Exists(shot) && new FileInfo(shot).Length > 2000);
+                        Label framesStart = GetField(editor, "rangeStartLabel") as Label;
+                        Label framesEnd = GetField(editor, "rangeEndLabel") as Label;
+                        Check("editor frame numbers",
+                            framesStart != null && framesStart.Text.IndexOf("кадр") >= 0 &&
+                            framesEnd != null && framesEnd.Text.IndexOf("кадр") >= 0);
+                        editor.Close();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Check("ui editor video screenshot", false);
+                    Line("  editor video ui error: " + ex.Message);
                 }
 
                 try
