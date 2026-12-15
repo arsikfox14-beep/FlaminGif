@@ -641,6 +641,11 @@ namespace FlaminGif
                             "{\"announcements\":[{\"id\":\"a1\",\"date\":\"2026-12-14\"," +
                             "\"title\":\"FlaminGif 5.5\",\"title_en\":\"FlaminGif 5.5 EN\"," +
                             "\"text\":\"Test\",\"text_en\":\"Test EN\"}]}");
+                        List<Announcement> changes = Announcements.ParseChangelog(
+                            "- **5.6** — баг-фиксы: поиск\n- **5.5** - 2048\nтекст");
+                        Check("changelog parse",
+                            changes.Count == 2 && changes[0].Version == "5.6" &&
+                            changes[0].Text == "баг-фиксы: поиск" && changes[1].Id == "readme-5.5");
                         Check("announcements parse",
                             parsedAnnouncements.Count == 1 &&
                             parsedAnnouncements[0].Id == "a1" &&

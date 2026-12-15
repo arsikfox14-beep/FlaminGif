@@ -4,6 +4,7 @@ using System.Drawing;
 using System.IO;
 using System.Net;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
@@ -38,7 +39,65 @@ namespace FlaminGif
             catch { }
         }
 
+        public const string ReadmeUrl =
+            "https://raw.githubusercontent.com/arsikfox14-beep/FlaminGif/main/README.md";
+
+        /// <summary>Объявления из announcements.json плюс записи «Обновления» из README на GitHub.</summary>
         public static List<Announcement> Fetch()
+        {
+            List<Announcement> result = new List<Announcement>();
+            try { result = FetchJson(); } catch { }
+            HashSet<string> versions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < result.Count; i++)
+                if (result[i].Version.Length > 0) versions.Add(result[i].Version);
+
+            List<Announcement> changes = new List<Announcement>();
+            try { changes = ParseChangelog(FetchText(ReadmeUrl)); } catch { }
+            for (int i = 0; i < changes.Count; i++)
+                if (!versions.Contains(changes[i].Version)) result.Add(changes[i]);
+            return result;
+        }
+
+        /// <summary>Строки вида «- **5.6** — текст» из раздела обновлений README.</summary>
+        internal static List<Announcement> ParseChangelog(string markdown)
+        {
+            List<Announcement> result = new List<Announcement>();
+            if (string.IsNullOrEmpty(markdown)) return result;
+            Regex line = new Regex(@"^- \*\*(\d+(?:\.\d+)+)\*\*\s*[—-]\s*(.+)$",
+                RegexOptions.Multiline);
+            MatchCollection matches = line.Matches(markdown);
+            for (int i = 0; i < matches.Count; i++)
+            {
+                string version = matches[i].Groups[1].Value;
+                Announcement item = new Announcement();
+                item.Id = "readme-" + version;
+                item.Version = version;
+                item.Title = "FlaminGif " + version;
+                item.TitleEn = item.Title;
+                item.Text = matches[i].Groups[2].Value.Trim();
+                result.Add(item);
+            }
+            return result;
+        }
+
+        private static string FetchText(string url)
+        {
+            HttpWebRequest request = (HttpWebRequest)WebRequest.Create(
+                url + "?t=" + DateTime.UtcNow.Ticks.ToString(
+                    System.Globalization.CultureInfo.InvariantCulture));
+            request.Method = "GET";
+            request.Timeout = 8000;
+            request.ReadWriteTimeout = 8000;
+            request.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)";
+            using (HttpWebResponse response = (HttpWebResponse)request.GetResponse())
+            using (StreamReader reader = new StreamReader(
+                response.GetResponseStream(), Encoding.UTF8))
+            {
+                return reader.ReadToEnd();
+            }
+        }
+
+        private static List<Announcement> FetchJson()
         {
             try
             {

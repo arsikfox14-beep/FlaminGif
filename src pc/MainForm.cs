@@ -510,7 +510,12 @@ namespace FlaminGif
             HashSet<string> seen = Announcements.SeenIds();
             int unread = 0;
             for (int i = 0; i < announcements.Count; i++)
-                if (!seen.Contains(announcements[i].Id)) unread++;
+            {
+                Announcement item = announcements[i];
+                if (seen.Contains(item.Id)) continue;
+                if (IsOlderOrSameVersion(item.Version, Program.Version)) continue;
+                unread++;
+            }
 
             if (bellButton != null)
             {
@@ -525,6 +530,15 @@ namespace FlaminGif
                         : "Объявления · " + unread + " новых")
                     : Loc.T("Объявления"));
             }
+        }
+
+        private static bool IsOlderOrSameVersion(string item, string current)
+        {
+            System.Version a;
+            System.Version b;
+            if (!System.Version.TryParse(item ?? "", out a)) return false;
+            if (!System.Version.TryParse(current ?? "", out b)) return false;
+            return a <= b;
         }
 
         private void ShowAnnouncements()
