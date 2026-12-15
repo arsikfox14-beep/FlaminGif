@@ -15,6 +15,8 @@ namespace FlaminGif
         public string Date = "";
         public string Title = "";
         public string Text = "";
+        public string TitleEn = "";
+        public string TextEn = "";
         public string Version = "";
     }
 
@@ -99,6 +101,8 @@ namespace FlaminGif
                     announcement.Date = Str(Get(item, "date")).Trim();
                     announcement.Title = Str(Get(item, "title")).Trim();
                     announcement.Text = Str(Get(item, "text")).Trim();
+                    announcement.TitleEn = Str(Get(item, "title_en")).Trim();
+                    announcement.TextEn = Str(Get(item, "text_en")).Trim();
                     announcement.Version = Str(Get(item, "version")).Trim();
                     if (announcement.Title.Length == 0) continue;
                     if (announcement.Id.Length == 0)
@@ -163,7 +167,8 @@ namespace FlaminGif
     {
         public AnnouncementsForm(List<Announcement> items)
         {
-            Text = "Объявления — " + Program.AppName;
+            bool en = Loc.IsEnglish;
+            Text = (en ? "Announcements — " : "Объявления — ") + Program.AppName;
             BackColor = Ui.Bg;
             Font = Ui.Base;
             ClientSize = new Size(Ui.P(540), Ui.P(470));
@@ -175,8 +180,8 @@ namespace FlaminGif
             DoubleBuffered = true;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
-            Controls.Add(MakeLabel("Объявления", Ui.H1, Ui.Text, 24, 14, 480, 30));
-            Controls.Add(MakeLabel("История уведомлений", Ui.Small, Ui.Muted,
+            Controls.Add(MakeLabel(Loc.T("Объявления"), Ui.H1, Ui.Text, 24, 14, 480, 30));
+            Controls.Add(MakeLabel(Loc.T("История уведомлений"), Ui.Small, Ui.Muted,
                 24, 44, 480, 18));
 
             Panel panel = new Panel();
@@ -188,7 +193,7 @@ namespace FlaminGif
             int y = 4;
             if (items == null || items.Count == 0)
             {
-                panel.Controls.Add(MakeLabel("Пока нет объявлений.", Ui.Small,
+                panel.Controls.Add(MakeLabel(Loc.T("Пока нет объявлений."), Ui.Small,
                     Ui.Muted, 4, y, 460, 22));
             }
             else
@@ -203,17 +208,21 @@ namespace FlaminGif
                             4, y, 460, 16));
                         y += 18;
                     }
-                    Label title = MakeLabel(item.Title, Ui.Semi, Ui.Text,
+                    string titleText = en && item.TitleEn.Length > 0
+                        ? item.TitleEn : item.Title;
+                    string bodyText = en && item.TextEn.Length > 0
+                        ? item.TextEn : item.Text;
+                    Label title = MakeLabel(titleText, Ui.Semi, Ui.Text,
                         4, y, 460, 22);
                     panel.Controls.Add(title);
                     y += 24;
 
                     int width = Ui.P(456);
-                    Size size = TextRenderer.MeasureText(item.Text, Ui.Small,
+                    Size size = TextRenderer.MeasureText(bodyText, Ui.Small,
                         new Size(width, 2000),
                         TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl);
                     int height = Math.Max(20, size.Height + 4);
-                    Label body = MakeLabel(item.Text, Ui.Small, Ui.Muted,
+                    Label body = MakeLabel(bodyText, Ui.Small, Ui.Muted,
                         4, y, 456, 0);
                     body.AutoSize = false;
                     body.Height = height;
@@ -230,7 +239,7 @@ namespace FlaminGif
 
             PillButton close = new PillButton();
             close.Ghost = true;
-            close.Text = "Закрыть";
+            close.Text = Loc.T("Закрыть");
             close.Font = Ui.Bold;
             close.SetBounds(Ui.P(24), Ui.P(416), Ui.P(492), Ui.P(40));
             close.Click += delegate { Close(); };

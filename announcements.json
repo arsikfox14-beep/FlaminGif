@@ -4,15 +4,19 @@
       "id": "2026-12-14-550",
       "date": "2026-12-14",
       "title": "FlaminGif 5.5",
+      "title_en": "FlaminGif 5.5",
       "version": "5.5",
-      "text": "Добавлены игра 2048 (стрелки, WASD и свайпы), номера кадров начала и конца в видеоредакторе, поддержка Яндекс Музыки (трек, альбом, плейлист) и объявления с колокольчиком в шапке."
+      "text": "Добавлены игра 2048 (стрелки, WASD и свайпы), номера кадров начала и конца в видеоредакторе, поддержка Яндекс Музыки (трек, альбом, плейлист) и объявления с колокольчиком в шапке.",
+      "text_en": "Added the 2048 game (arrow keys, WASD and swipes), live start/end frame numbers in the video editor, Yandex Music support (track, album, playlist) and announcements with a bell in the header."
     },
     {
       "id": "2026-12-02-540",
       "date": "2026-12-02",
       "title": "FlaminGif 5.4",
+      "title_en": "FlaminGif 5.4",
       "version": "5.4",
-      "text": "GIF-фон стал статичным и больше не лагает при перемещении окна. Исправлено поле «Ширина» при выборе картинки. Обновлён блок авторов."
+      "text": "GIF-фон стал статичным и больше не лагает при перемещении окна. Исправлено поле «Ширина» при выборе картинки. Обновлён блок авторов.",
+      "text_en": "The GIF background is now static and no longer lags when moving the window. Fixed the Width field overlapping the hint for images. Updated the credits."
     }
   ]
 }

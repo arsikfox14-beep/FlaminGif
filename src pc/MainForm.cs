@@ -520,8 +520,10 @@ namespace FlaminGif
             if (headerTip != null && bellButton != null)
             {
                 headerTip.SetToolTip(bellButton, unread > 0
-                    ? "Объявления · " + unread + " новых"
-                    : "Объявления");
+                    ? (Loc.IsEnglish
+                        ? "Announcements · " + unread + " new"
+                        : "Объявления · " + unread + " новых")
+                    : Loc.T("Объявления"));
             }
         }
 
@@ -539,7 +541,7 @@ namespace FlaminGif
                 bellButton.Invalidate();
             }
             if (headerTip != null && bellButton != null)
-                headerTip.SetToolTip(bellButton, "Объявления");
+                headerTip.SetToolTip(bellButton, Loc.T("Объявления"));
         }
 
         /* ------------------------------------------------------------ Обновления */

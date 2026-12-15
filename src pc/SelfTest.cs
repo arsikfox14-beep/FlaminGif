@@ -639,11 +639,13 @@ namespace FlaminGif
 
                         List<Announcement> parsedAnnouncements = Announcements.Parse(
                             "{\"announcements\":[{\"id\":\"a1\",\"date\":\"2026-12-14\"," +
-                            "\"title\":\"FlaminGif 5.5\",\"text\":\"Test\"}]}");
+                            "\"title\":\"FlaminGif 5.5\",\"title_en\":\"FlaminGif 5.5 EN\"," +
+                            "\"text\":\"Test\",\"text_en\":\"Test EN\"}]}");
                         Check("announcements parse",
                             parsedAnnouncements.Count == 1 &&
                             parsedAnnouncements[0].Id == "a1" &&
-                            parsedAnnouncements[0].Title == "FlaminGif 5.5");
+                            parsedAnnouncements[0].Title == "FlaminGif 5.5" &&
+                            parsedAnnouncements[0].TitleEn == "FlaminGif 5.5 EN");
 
                         try
                         {
@@ -665,6 +667,39 @@ namespace FlaminGif
                         {
                             Check("ui announcements screenshot", false);
                             Line("  announcements ui error: " + ex.Message);
+                        }
+
+                        try
+                        {
+                            string languageBefore = Loc.Language;
+                            Loc.SaveLanguage(Loc.EnglishCode);
+                            try
+                            {
+                                using (AnnouncementsForm enForm =
+                                    new AnnouncementsForm(parsedAnnouncements))
+                                {
+                                    enForm.StartPosition = FormStartPosition.Manual;
+                                    enForm.Location = new Point(-4000, -4000);
+                                    enForm.Show();
+                                    Application.DoEvents();
+                                    string shot = Path.Combine(work, "ui-announcements-en.png");
+                                    SaveShot(enForm, shot);
+                                    Check("ui announcements english",
+                                        enForm.Text.StartsWith("Announcements") &&
+                                        File.Exists(shot) &&
+                                        new FileInfo(shot).Length > 2000);
+                                    enForm.Close();
+                                }
+                            }
+                            finally
+                            {
+                                Loc.SaveLanguage(languageBefore);
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            Check("ui announcements english", false);
+                            Line("  announcements english ui error: " + ex.Message);
                         }
 
                         Game2048 newGame = new Game2048();
