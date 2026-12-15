@@ -1037,6 +1037,7 @@ pub fn show_2048(
     en: bool,
 ) -> bool {
     let mut open = true;
+    let mut escape = false;
     egui::Window::new("2048")
         .open(&mut open)
         .collapsible(false)
@@ -1046,6 +1047,9 @@ pub fn show_2048(
         .show(ctx, |ui| {
             let mut direction: Option<(i32, i32)> = None;
             ui.input(|i| {
+                if i.key_pressed(egui::Key::Escape) {
+                    escape = true;
+                }
                 if i.key_pressed(egui::Key::ArrowLeft) || i.key_pressed(egui::Key::A) {
                     direction = Some((-1, 0));
                 } else if i.key_pressed(egui::Key::ArrowRight) || i.key_pressed(egui::Key::D) {
@@ -1185,6 +1189,9 @@ pub fn show_2048(
                 );
             });
         });
+    if escape {
+        open = false;
+    }
     if game.score > *best {
         *best = game.score;
     }
@@ -1221,5 +1228,22 @@ mod tests {
         assert_eq!(filled, 2);
         assert_eq!(game.score, 0);
         assert!(!game.over);
+    }
+
+    #[test]
+    fn detects_locked_boards_and_moves() {
+        let mut game = Game2048::new();
+        game.cells = [
+            2, 4, 2, 4, 4, 2, 4, 2, 2, 4, 2, 4, 4, 2, 4, 2,
+        ];
+        game.check_over();
+        assert!(game.over);
+        assert!(!game.try_move(-1, 0));
+
+        game.over = false;
+        game.cells = [2, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        assert!(game.try_move(-1, 0));
+        assert_eq!(game.value(0, 0), 4);
+        assert_eq!(game.score, 4);
     }
 }
