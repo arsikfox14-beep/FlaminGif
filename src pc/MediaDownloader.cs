@@ -142,9 +142,10 @@ namespace FlaminGif
 
             object[] list = Get(entity, "trackList") as object[];
             string type = Str(Get(entity, "type")).Trim();
-            bool collection = list != null ||
+            bool collection =
                 string.Equals(type, "playlist", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(type, "album", StringComparison.OrdinalIgnoreCase);
+                string.Equals(type, "album", StringComparison.OrdinalIgnoreCase) ||
+                (type.Length == 0 && list != null && list.Length > 1);
 
             if (collection)
             {
@@ -650,7 +651,7 @@ namespace FlaminGif
             }
 
             string targetFolder = folder;
-            if (!string.IsNullOrEmpty(collectionName))
+            if (!string.IsNullOrEmpty(collectionName) && !(music && tracks.Count == 1))
             {
                 targetFolder = MakeCollectionFolder(folder, collectionName);
                 Directory.CreateDirectory(targetFolder);
@@ -744,17 +745,223 @@ namespace FlaminGif
                 value.IndexOf("youtu.be", StringComparison.Ordinal) >= 0;
         }
 
+        private sealed class SearchHit
+        {
+            public string Id = "";
+            public string Title = "";
+            public string Uploader = "";
+            public double Duration;
+            public double Score;
+        }
+
+        private static readonly Regex WordRegex = new Regex(
+            @"[\p{L}\p{Nd}]+", RegexOptions.Compiled);
+
+        private static readonly HashSet<string> MatchStopWords =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "official", "audio", "video", "music", "lyrics", "lyric",
+                "topic", "feat", "ft", "prod", "remaster", "remastered",
+                "version", "the", "a", "an", "and", "и", "в", "на", "с",
+                "из", "по", "для", "new", "full", "hq", "hd"
+            };
+
         private string FindTarget(MediaTrack track)
         {
-            string query = track.Query;
-            string id = FindId(query, DurationFilter(track));
-            if (id != null) return "https://www.youtube.com/watch?v=" + id;
+            string title = (track.Title ?? "").Trim();
+            if (title.Length == 0) title = track.Query;
+            if (string.IsNullOrWhiteSpace(title))
+                throw new ConversionException("Пустое название трека.");
 
-            // Если подходящего по длительности видео нет, берём лучший
-            // результат обычного поиска — как в версии 2.2.
-            id = FindId(query, null);
-            if (id != null) return "https://www.youtube.com/watch?v=" + id;
-            return "ytsearch1:" + query;
+            List<string> queries = new List<string>();
+            if (!string.IsNullOrWhiteSpace(track.Query)) queries.Add(track.Query.Trim());
+            queries.Add(title);
+            queries.Add(title + " official audio");
+
+            Dictionary<string, SearchHit> pool = new Dictionary<string, SearchHit>();
+            for (int q = 0; q < queries.Count; q++)
+            {
+                List<SearchHit> found = SearchCandidates(queries[q], 10);
+                for (int i = 0; i < found.Count; i++)
+                    if (!pool.ContainsKey(found[i].Id)) pool[found[i].Id] = found[i];
+                if (cancelled) throw new ConversionCancelledException();
+
+                SearchHit early = BestHit(track, pool.Values);
+                if (early != null && early.Score >= 0.8) return "https://www.youtube.com/watch?v=" + early.Id;
+            }
+
+            SearchHit best = BestHit(track, pool.Values);
+            if (best == null || best.Score < 0.5)
+            {
+                throw new ConversionException(
+                    "Не нашлось точного совпадения на YouTube: " + track.Query);
+            }
+            return "https://www.youtube.com/watch?v=" + best.Id;
+        }
+
+        private static SearchHit BestHit(MediaTrack track, IEnumerable<SearchHit> hits)
+        {
+            SearchHit best = null;
+            foreach (SearchHit hit in hits)
+            {
+                hit.Score = MatchScore(track, hit);
+                if (best == null || hit.Score > best.Score) best = hit;
+            }
+            return best;
+        }
+
+        private List<SearchHit> SearchCandidates(string query, int count)
+        {
+            List<SearchHit> hits = new List<SearchHit>();
+            StringBuilder args = new StringBuilder();
+            Add(args, "--ignore-config");
+            Add(args, "--no-warnings");
+            Add(args, "--color", "never");
+            Add(args, "--simulate");
+            Add(args, "--flat-playlist");
+            Add(args, "--no-playlist");
+            Add(args, "--print", "%(id)s\t%(title)s\t%(duration)s\t%(uploader)s");
+            Add(args, "ytsearch" + Math.Max(1, count) + ":" + query);
+
+            ProcessStartInfo psi = new ProcessStartInfo(YtDlpBundle.Path, args.ToString());
+            psi.UseShellExecute = false;
+            psi.CreateNoWindow = true;
+            psi.RedirectStandardOutput = true;
+            psi.RedirectStandardError = true;
+            psi.StandardOutputEncoding = Encoding.UTF8;
+            psi.StandardErrorEncoding = Encoding.UTF8;
+
+            StringBuilder output = new StringBuilder();
+            using (Process process = new Process())
+            {
+                process.StartInfo = psi;
+                process.OutputDataReceived += delegate(object sender, DataReceivedEventArgs e)
+                {
+                    if (e.Data != null) output.AppendLine(e.Data.Trim());
+                };
+                process.ErrorDataReceived += delegate(object sender, DataReceivedEventArgs e) { };
+                lock (gate) { active = process; }
+                try
+                {
+                    process.Start();
+                    process.BeginOutputReadLine();
+                    process.BeginErrorReadLine();
+                    process.WaitForExit();
+                }
+                catch
+                {
+                    return hits;
+                }
+                finally
+                {
+                    lock (gate) { active = null; }
+                }
+            }
+
+            if (cancelled) return hits;
+            string[] lines = output.ToString().Split(new char[] { '\r', '\n' },
+                StringSplitOptions.RemoveEmptyEntries);
+            for (int i = 0; i < lines.Length && hits.Count < count; i++)
+            {
+                string[] parts = lines[i].Split('\t');
+                if (parts.Length < 2 || parts[0].Length == 0) continue;
+                SearchHit hit = new SearchHit();
+                hit.Id = parts[0].Trim();
+                hit.Title = parts[1].Trim();
+                if (parts.Length > 2)
+                {
+                    double duration;
+                    if (double.TryParse(parts[2], NumberStyles.Float,
+                        CultureInfo.InvariantCulture, out duration))
+                        hit.Duration = duration;
+                }
+                if (parts.Length > 3) hit.Uploader = parts[3].Trim();
+                if (hit.Id.Length > 0 && hit.Title.Length > 0) hits.Add(hit);
+            }
+            return hits;
+        }
+
+        private static double MatchScore(MediaTrack track, SearchHit hit)
+        {
+            string wanted = NormalizeMatch(track.Title);
+            if (wanted.Length == 0) return -100;
+            string title = NormalizeMatch(hit.Title);
+            string uploader = NormalizeMatch(hit.Uploader);
+            HashSet<string> wantedWords = MatchWords(wanted);
+
+            int matched = 0;
+            foreach (string word in wantedWords)
+                if (MatchWords(title).Contains(word) || MatchWords(uploader).Contains(word))
+                    matched++;
+            double titleScore = wantedWords.Count == 0 ? 0
+                : (double)matched / wantedWords.Count;
+            if (title.Contains(wanted) || wanted.Contains(title)) titleScore = 1.0;
+            // Название должно совпадать: одного исполнителя и длительности мало,
+            // иначе вместо трека скачивается другая песня.
+            if (titleScore < 0.5) return -5;
+
+            double artistScore = 0;
+            string artist = NormalizeMatch(track.Artist);
+            if (artist.Length > 0)
+            {
+                HashSet<string> artistWords = MatchWords(artist);
+                int artistMatched = 0;
+                foreach (string word in artistWords)
+                    if (MatchWords(title).Contains(word) || MatchWords(uploader).Contains(word))
+                        artistMatched++;
+                if (artistWords.Count > 0)
+                    artistScore = (double)artistMatched / artistWords.Count;
+            }
+
+            double durationScore = 0;
+            if (track.DurationMs > 0 && hit.Duration > 0)
+            {
+                double diff = Math.Abs(hit.Duration - track.DurationMs / 1000.0);
+                if (diff <= 2) durationScore = 0.35;
+                else if (diff <= 6) durationScore = 0.25;
+                else if (diff <= 12) durationScore = 0.10;
+                else if (diff <= 25) durationScore = -0.15;
+                else durationScore = -0.55;
+            }
+
+            double score = titleScore * 0.58 + artistScore * 0.24 + durationScore;
+            string[] bad = { "cover", "remix", "nightcore", "8d", "sped up",
+                "slowed", "instrumental", "karaoke", "reaction", "live",
+                "concert", "tutorial", "shorts", "meme", "прикол", "кавер" };
+            for (int i = 0; i < bad.Length; i++)
+            {
+                if (title.Contains(bad[i]) && !wanted.Contains(bad[i]))
+                {
+                    score -= 0.30;
+                    break;
+                }
+            }
+            if (uploader.Contains("topic") || uploader.Contains("official"))
+                score += 0.06;
+            return score;
+        }
+
+        private static string NormalizeMatch(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return "";
+            string lower = value.ToLowerInvariant().Replace('ё', 'е');
+            MatchCollection matches = WordRegex.Matches(lower);
+            StringBuilder text = new StringBuilder();
+            for (int i = 0; i < matches.Count; i++)
+            {
+                if (text.Length > 0) text.Append(' ');
+                text.Append(matches[i].Value);
+            }
+            return text.ToString();
+        }
+
+        private static HashSet<string> MatchWords(string value)
+        {
+            HashSet<string> words = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            string[] parts = value.Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            for (int i = 0; i < parts.Length; i++)
+                if (!MatchStopWords.Contains(parts[i])) words.Add(parts[i]);
+            return words;
         }
 
         private string FindId(string query, string matchFilter)
