@@ -643,6 +643,17 @@ namespace FlaminGif
                             "\"text\":\"Test\",\"text_en\":\"Test EN\"}]}");
                         List<Announcement> changes = Announcements.ParseChangelog(
                             "- **5.6** — баг-фиксы: поиск\n- **5.5** - 2048\nтекст");
+                        List<Announcement> sortTest = new List<Announcement>();
+                        foreach (string v in new string[] { "5.5", "5.4", "5.6" })
+                        {
+                            Announcement a = new Announcement();
+                            a.Id = v; a.Version = v;
+                            sortTest.Add(a);
+                        }
+                        List<Announcement> sorted = Announcements.SortNewestFirst(sortTest);
+                        Check("announcements newest first",
+                            sorted[0].Version == "5.6" && sorted[1].Version == "5.5" &&
+                            sorted[2].Version == "5.4");
                         Check("changelog parse",
                             changes.Count == 2 && changes[0].Version == "5.6" &&
                             changes[0].Text == "баг-фиксы: поиск" && changes[1].Id == "readme-5.5");

@@ -55,7 +55,34 @@ namespace FlaminGif
             try { changes = ParseChangelog(FetchText(ReadmeUrl)); } catch { }
             for (int i = 0; i < changes.Count; i++)
                 if (!versions.Contains(changes[i].Version)) result.Add(changes[i]);
+            return SortNewestFirst(result);
+        }
+
+        /// <summary>Новые версии сверху; записи без версии остаются внизу в исходном порядке.</summary>
+        internal static List<Announcement> SortNewestFirst(List<Announcement> items)
+        {
+            List<Announcement> sorted = new List<Announcement>(items);
+            List<int> order = new List<int>();
+            for (int i = 0; i < sorted.Count; i++) order.Add(i);
+            order.Sort(delegate(int x, int y)
+            {
+                System.Version a = ParseVersion(sorted[x].Version);
+                System.Version b = ParseVersion(sorted[y].Version);
+                if (a == null && b == null) return x.CompareTo(y);
+                if (a == null) return 1;
+                if (b == null) return -1;
+                int byVersion = b.CompareTo(a);
+                return byVersion != 0 ? byVersion : x.CompareTo(y);
+            });
+            List<Announcement> result = new List<Announcement>();
+            for (int i = 0; i < order.Count; i++) result.Add(sorted[order[i]]);
             return result;
+        }
+
+        private static System.Version ParseVersion(string value)
+        {
+            System.Version version;
+            return System.Version.TryParse(value ?? "", out version) ? version : null;
         }
 
         /// <summary>Строки вида «- **5.6** — текст» из раздела обновлений README.</summary>
