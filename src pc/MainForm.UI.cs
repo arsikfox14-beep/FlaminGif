@@ -126,7 +126,7 @@ namespace FlaminGif
 
             downloadsButton = new IconButton(IconKind.Download);
             downloadsButton.SetBounds(Ui.P(796), Ui.P(16), Ui.P(32), Ui.P(32));
-            downloadsButton.Click += delegate { ShowDownloadMenu(); };
+            downloadsButton.Click += delegate { OpenMediaDownload(false); };
             Controls.Add(downloadsButton);
 
             settingsButton = new IconButton(IconKind.Settings);
