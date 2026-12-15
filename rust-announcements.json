@@ -1,0 +1,13 @@
+{
+  "announcements": [
+    {
+      "id": "2026-12-15-150-rust",
+      "date": "2026-12-15",
+      "title": "FlaminGif Rust 1.5",
+      "title_en": "FlaminGif Rust 1.5",
+      "version": "1.5",
+      "text": "Добавлены 2048, живой номер кадра и подпись «Кадр N» в видеоредакторе, Яндекс Музыка, точный поиск трека на YouTube и объявления с историей изменений с GitHub.",
+      "text_en": "Added 2048, live frame numbers and a “Frame N” badge in the video editor, Yandex Music, exact track matching on YouTube and GitHub change announcements."
+    }
+  ]
+}

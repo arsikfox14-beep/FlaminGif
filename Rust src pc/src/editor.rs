@@ -7,6 +7,7 @@ use std::io::BufReader;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::thread;
+use std::time::{Duration, Instant};
 
 pub struct AudioPreview {
     _stream: Option<OutputStream>,
@@ -60,6 +61,13 @@ pub struct Editor {
     pub duration: f64,
     pub start: f64,
     pub end: f64,
+    /// Кадров в секунду у исходного видео.
+    pub fps: f64,
+    /// Позиция кадра, который сейчас показан в превью.
+    pub frame_pos: f64,
+    /// Какой ползунок двигали последним: 1 — начало, 2 — конец.
+    pub last_handle: u8,
+    live_at: Option<Instant>,
     pub status: String,
     pub frame: Option<egui::TextureHandle>,
     pub preview: AudioPreview,
@@ -80,6 +88,10 @@ impl Default for Editor {
             duration: 0.0,
             start: 0.0,
             end: 0.0,
+            fps: 25.0,
+            frame_pos: 0.0,
+            last_handle: 1,
+            live_at: None,
             status: String::new(),
             frame: None,
             preview: AudioPreview::default(),
@@ -97,8 +109,16 @@ impl Editor {
     pub fn set_file(&mut self, path: PathBuf, ctx: &egui::Context) {
         self.path = Some(path.clone());
         self.duration = ffmpeg::probe_duration(&path).unwrap_or(0.0);
+        self.fps = if ffmpeg::is_image(&path) {
+            0.0
+        } else {
+            ffmpeg::probe_fps(&path).unwrap_or(25.0)
+        };
         self.start = 0.0;
         self.end = self.duration;
+        self.frame_pos = 0.0;
+        self.last_handle = 1;
+        self.live_at = None;
         self.status.clear();
         self.output = None;
         self.frame = None;
@@ -107,12 +127,24 @@ impl Editor {
         self.refresh_frame(ctx);
     }
 
+    /// Количество кадров от начала файла до позиции (как в C#-версии).
+    fn frame_number(&self, position: f64) -> i64 {
+        if self.fps <= 0.0 {
+            return 1;
+        }
+        (position.max(0.0) * self.fps).floor() as i64 + 1
+    }
+
     pub fn refresh_frame(&mut self, ctx: &egui::Context) {
+        self.refresh_at(ctx, self.start);
+    }
+
+    fn refresh_at(&mut self, ctx: &egui::Context, position: f64) {
         let Some(path) = &self.path else {
             return;
         };
         let tmp = std::env::temp_dir().join("flamingif-rs-editor-frame.png");
-        if ffmpeg::extract_frame(path, self.start, &tmp).is_ok() {
+        if ffmpeg::extract_frame(path, position, &tmp).is_ok() {
             if let Ok(img) = image::open(&tmp) {
                 let img = img.to_rgba8();
                 let size = [img.width() as usize, img.height() as usize];
@@ -122,6 +154,7 @@ impl Editor {
                     color,
                     egui::TextureOptions::LINEAR,
                 ));
+                self.frame_pos = position;
             }
         }
     }
@@ -249,27 +282,67 @@ impl Editor {
                 ui.add_space(6.0);
                 let mut start = self.start;
                 let mut end = self.end;
-                ui.add(
+                let start_resp = ui.add(
                     egui::Slider::new(&mut start, 0.0..=self.duration.max(0.1))
                         .text(lang::t("Начало, с", "Start, s"))
                         .fixed_decimals(2),
                 );
-                ui.add(
+                let end_resp = ui.add(
                     egui::Slider::new(&mut end, 0.0..=self.duration.max(0.1))
                         .text(lang::t("Конец, с", "End, s"))
                         .fixed_decimals(2),
                 );
+                let now = Instant::now();
+                if start_resp.dragged() {
+                    self.last_handle = 1;
+                }
+                if end_resp.dragged() {
+                    self.last_handle = 2;
+                }
                 let changed = (start - self.start).abs() > 0.001 || (end - self.end).abs() > 0.001;
                 if changed {
+                    self.last_handle = if (start - self.start).abs() > 0.001 { 1 } else { 2 };
                     self.start = start.min(end - 0.05).max(0.0);
                     self.end = end.max(self.start + 0.05);
+                    if self.live_at.is_none() {
+                        self.live_at = Some(now + Duration::from_millis(120));
+                    }
+                }
+                if (start_resp.dragged() || end_resp.dragged()) && self.live_at.is_none() {
+                    self.live_at = Some(now + Duration::from_millis(120));
+                }
+                if let Some(due) = self.live_at {
+                    if now >= due {
+                        self.live_at = None;
+                        let position = if self.last_handle == 2 { self.end } else { self.start };
+                        self.refresh_at(ctx, position);
+                    } else {
+                        ctx.request_repaint_after(Duration::from_millis(30));
+                    }
+                }
+                if self.fps > 0.0 && self.duration > 0.0 {
+                    let first = self.frame_number(self.start);
+                    let last = self.frame_number(self.end);
+                    ui.label(
+                        egui::RichText::new(format!(
+                            "{} {} — {} · {} {}",
+                            lang::t("Кадр", "Frame"),
+                            first,
+                            last,
+                            (last - first + 1).max(1),
+                            lang::t("кадров", "frames"),
+                        ))
+                        .size(11.0)
+                        .color(palette.muted2),
+                    );
                 }
                 ui.horizontal(|ui| {
                     if ui.button(lang::t("Проверить со звуком", "Preview with sound")).clicked() {
                         self.preview_audio();
                     }
                     if ui.button(lang::t("Обновить кадр", "Refresh frame")).clicked() {
-                        self.refresh_frame(ctx);
+                        let position = if self.last_handle == 2 { self.end } else { self.start };
+                        self.refresh_at(ctx, position);
                     }
                     if ui.button(lang::t("Остановить звук", "Stop sound")).clicked() {
                         self.preview.stop();
@@ -360,6 +433,34 @@ impl Editor {
                             c,
                             2.0,
                             egui::Stroke::new(2.0_f32, palette.accent),
+                        );
+                    }
+
+                    if self.fps > 0.0 && self.drag_from.is_none() {
+                        let label = format!(
+                            "{} {}",
+                            lang::t("Кадр", "Frame"),
+                            self.frame_number(self.frame_pos)
+                        );
+                        let galley = ui.painter().layout_no_wrap(
+                            label,
+                            egui::FontId::proportional(11.5),
+                            egui::Color32::WHITE,
+                        );
+                        let pad = egui::vec2(10.0, 5.0);
+                        let badge = egui::Rect::from_center_size(
+                            egui::pos2(rect.center().x, rect.bottom() - 16.0),
+                            galley.size() + pad * 2.0,
+                        );
+                        ui.painter().rect_filled(
+                            badge,
+                            badge.height() * 0.5,
+                            palette.accent.linear_multiply(0.92),
+                        );
+                        ui.painter().galley(
+                            badge.min + pad,
+                            galley,
+                            egui::Color32::WHITE,
                         );
                     }
 

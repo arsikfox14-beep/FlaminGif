@@ -9,6 +9,7 @@ pub enum Icon {
     Settings,
     Discord,
     Heart,
+    Bell,
 }
 
 pub fn draw(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
@@ -71,6 +72,29 @@ pub fn draw(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
             let eye = Color32::from_rgb(20, 18, 24);
             painter.circle_filled(Pos2::new(c.x - w * 0.12, c.y - h * 0.02), w * 0.045, eye);
             painter.circle_filled(Pos2::new(c.x + w * 0.12, c.y - h * 0.02), w * 0.045, eye);
+        }
+        Icon::Bell => {
+            let top = c.y - h * 0.20;
+            let lip = c.y + h * 0.16;
+            let mut points = vec![
+                Pos2::new(c.x - w * 0.22, lip),
+                Pos2::new(c.x - w * 0.16, c.y + h * 0.02),
+            ];
+            for i in 0..=10 {
+                let a = std::f32::consts::PI + std::f32::consts::PI * i as f32 / 10.0;
+                points.push(Pos2::new(
+                    c.x + a.cos() * w * 0.16,
+                    c.y + h * 0.02 + a.sin() * (lip - top) * 0.55,
+                ));
+            }
+            points.push(Pos2::new(c.x + w * 0.16, c.y + h * 0.02));
+            points.push(Pos2::new(c.x + w * 0.22, lip));
+            painter.add(egui::Shape::line(points, stroke));
+            painter.line_segment(
+                [Pos2::new(c.x - w * 0.24, lip), Pos2::new(c.x + w * 0.24, lip)],
+                stroke,
+            );
+            painter.circle_filled(Pos2::new(c.x, c.y + h * 0.25), w * 0.045, color);
         }
         Icon::Heart => {
             let s = w * 0.27;

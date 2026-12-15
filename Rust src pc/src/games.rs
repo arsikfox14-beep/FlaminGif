@@ -6,6 +6,7 @@ pub enum GameKind {
     Snake,
     Mines,
     Block,
+    Game2048,
 }
 
 impl GameKind {
@@ -17,6 +18,7 @@ impl GameKind {
             (GameKind::Mines, true) => "Minesweeper",
             (GameKind::Block, false) => "Блок Бласт",
             (GameKind::Block, true) => "Block Blast",
+            (GameKind::Game2048, _) => "2048",
         }
     }
 }
@@ -27,6 +29,7 @@ pub struct Games {
     pub snake: SnakeGame,
     pub mines: MinesGame,
     pub block: BlockGame,
+    pub game2048: Game2048,
 }
 
 impl Default for Games {
@@ -37,8 +40,167 @@ impl Default for Games {
             snake: SnakeGame::new(),
             mines: MinesGame::new(),
             block: BlockGame::new(),
+            game2048: Game2048::new(),
         }
     }
+}
+
+pub struct Game2048 {
+    pub cells: [u32; 16],
+    pub score: u32,
+    pub over: bool,
+    rng: u64,
+    drag_from: Option<egui::Pos2>,
+}
+
+impl Game2048 {
+    pub fn new() -> Self {
+        let seed = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|value| value.as_nanos() as u64)
+            .unwrap_or(0x9E37_79B9_7F4A_7C15)
+            ^ (std::process::id() as u64).wrapping_mul(0x2545_F491_4F6C_DD1D);
+        let mut game = Game2048 {
+            cells: [0; 16],
+            score: 0,
+            over: false,
+            rng: seed | 1,
+            drag_from: None,
+        };
+        game.reset();
+        game
+    }
+
+    fn next_rand(&mut self) -> u64 {
+        let mut value = self.rng;
+        value ^= value << 13;
+        value ^= value >> 7;
+        value ^= value << 17;
+        self.rng = value;
+        value
+    }
+
+    pub fn reset(&mut self) {
+        self.cells = [0; 16];
+        self.score = 0;
+        self.over = false;
+        self.drag_from = None;
+        self.add_tile();
+        self.add_tile();
+    }
+
+    pub fn value(&self, x: usize, y: usize) -> u32 {
+        self.cells[y * 4 + x]
+    }
+
+    fn add_tile(&mut self) {
+        let free: Vec<usize> = (0..16).filter(|index| self.cells[*index] == 0).collect();
+        if free.is_empty() {
+            return;
+        }
+        let pick = free[(self.next_rand() as usize) % free.len()];
+        self.cells[pick] = if self.next_rand() % 10 == 0 { 4 } else { 2 };
+    }
+
+    pub fn try_move(&mut self, dx: i32, dy: i32) -> bool {
+        if self.over {
+            return false;
+        }
+        let mut changed = false;
+        for line in 0..4 {
+            let mut values = [0u32; 4];
+            for i in 0..4 {
+                let (x, y) = if dx != 0 {
+                    (
+                        (if dx > 0 { 3 - i } else { i }) as usize,
+                        line,
+                    )
+                } else {
+                    (
+                        line,
+                        (if dy > 0 { 3 - i } else { i }) as usize,
+                    )
+                };
+                values[i] = self.cells[y * 4 + x];
+            }
+            let merged = merge_line(values, &mut self.score);
+            for i in 0..4 {
+                let (x, y) = if dx != 0 {
+                    (
+                        (if dx > 0 { 3 - i } else { i }) as usize,
+                        line,
+                    )
+                } else {
+                    (
+                        line,
+                        (if dy > 0 { 3 - i } else { i }) as usize,
+                    )
+                };
+                let before = self.cells[y * 4 + x];
+                if before != merged[i] {
+                    changed = true;
+                }
+                self.cells[y * 4 + x] = merged[i];
+            }
+        }
+        if changed {
+            self.add_tile();
+            self.check_over();
+        }
+        changed
+    }
+
+    fn check_over(&mut self) {
+        for y in 0..4 {
+            for x in 0..4 {
+                let value = self.cells[y * 4 + x];
+                if value == 0 {
+                    return;
+                }
+                if x + 1 < 4 && self.cells[y * 4 + x + 1] == value {
+                    return;
+                }
+                if y + 1 < 4 && self.cells[(y + 1) * 4 + x] == value {
+                    return;
+                }
+            }
+        }
+        self.over = true;
+    }
+}
+
+/// Сдвигает и складывает одну линию 2048 (как в C#-версии).
+pub(crate) fn merge_line(values: [u32; 4], score: &mut u32) -> [u32; 4] {
+    // Сначала сдвигаем плитки к краю, потом складываем соседние.
+    let mut compact = [0u32; 4];
+    let mut filled = 0;
+    for value in values {
+        if value != 0 {
+            compact[filled] = value;
+            filled += 1;
+        }
+    }
+    let values = compact;
+    let mut merged = [0u32; 4];
+    let mut count = 0;
+    let mut i = 0;
+    while i < 4 {
+        if values[i] == 0 {
+            break;
+        }
+        if i + 1 < 4 && values[i] == values[i + 1] {
+            let value = values[i] * 2;
+            merged[count] = value;
+            count += 1;
+            *score += value;
+            i += 2;
+        } else {
+            merged[count] = values[i];
+            count += 1;
+            i += 1;
+        }
+    }
+    merged
 }
 
 pub struct SnakeGame {
@@ -481,6 +643,7 @@ pub fn show_menu(
             game_button(ui, palette, "🐍", GameKind::Snake.title(en), &mut games.active, GameKind::Snake);
             game_button(ui, palette, "💣", GameKind::Mines.title(en), &mut games.active, GameKind::Mines);
             game_button(ui, palette, "🧱", GameKind::Block.title(en), &mut games.active, GameKind::Block);
+            game_button(ui, palette, "🔢", GameKind::Game2048.title(en), &mut games.active, GameKind::Game2048);
         });
     games.open = open;
     if games.active.is_some() {
@@ -858,4 +1021,205 @@ pub fn show_block(
         *best = game.score;
     }
     !open
+}
+
+fn blend(a: egui::Color32, b: egui::Color32, t: f32) -> egui::Color32 {
+    let t = t.clamp(0.0, 1.0);
+    let mix = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
+    egui::Color32::from_rgb(mix(a.r(), b.r()), mix(a.g(), b.g()), mix(a.b(), b.b()))
+}
+
+pub fn show_2048(
+    ctx: &egui::Context,
+    palette: &crate::theme::Palette,
+    game: &mut Game2048,
+    best: &mut u32,
+    en: bool,
+) -> bool {
+    let mut open = true;
+    egui::Window::new("2048")
+        .open(&mut open)
+        .collapsible(false)
+        .resizable(false)
+        .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+        .frame(egui::Frame::window(&ctx.style()).fill(palette.card).stroke(egui::Stroke::new(1.0_f32, palette.line)))
+        .show(ctx, |ui| {
+            let mut direction: Option<(i32, i32)> = None;
+            ui.input(|i| {
+                if i.key_pressed(egui::Key::ArrowLeft) || i.key_pressed(egui::Key::A) {
+                    direction = Some((-1, 0));
+                } else if i.key_pressed(egui::Key::ArrowRight) || i.key_pressed(egui::Key::D) {
+                    direction = Some((1, 0));
+                } else if i.key_pressed(egui::Key::ArrowUp) || i.key_pressed(egui::Key::W) {
+                    direction = Some((0, -1));
+                } else if i.key_pressed(egui::Key::ArrowDown) || i.key_pressed(egui::Key::S) {
+                    direction = Some((0, 1));
+                }
+            });
+            if let Some((dx, dy)) = direction {
+                if game.try_move(dx, dy) && game.score > *best {
+                    *best = game.score;
+                }
+            }
+
+            ui.label(
+                egui::RichText::new(if en {
+                    "Arrow keys or WASD · swipe on the board"
+                } else {
+                    "Стрелки или WASD · свайп по полю"
+                })
+                .size(11.0)
+                .color(palette.muted2),
+            );
+            ui.add_space(4.0);
+
+            let (board, response) =
+                ui.allocate_exact_size(egui::vec2(360.0, 360.0), egui::Sense::click_and_drag());
+            if response.drag_started() {
+                if let Some(pos) = response.interact_pointer_pos() {
+                    game.drag_from = Some(pos);
+                }
+            }
+            if response.drag_stopped() {
+                if let (Some(from), Some(to)) =
+                    (game.drag_from.take(), response.interact_pointer_pos())
+                {
+                    let dx = to.x - from.x;
+                    let dy = to.y - from.y;
+                    if dx.abs() >= 22.0 || dy.abs() >= 22.0 {
+                        let (mx, my) = if dx.abs() > dy.abs() {
+                            (if dx > 0.0 { 1 } else { -1 }, 0)
+                        } else {
+                            (0, if dy > 0.0 { 1 } else { -1 })
+                        };
+                        if game.try_move(mx, my) && game.score > *best {
+                            *best = game.score;
+                        }
+                    }
+                }
+            }
+
+            let painter = ui.painter().clone();
+            painter.rect_filled(board, 12.0, palette.bg2);
+            let cell = board.width() / 4.0;
+            for y in 0..4 {
+                for x in 0..4 {
+                    let r = egui::Rect::from_min_size(
+                        egui::pos2(
+                            board.left() + x as f32 * cell,
+                            board.top() + y as f32 * cell,
+                        ),
+                        egui::vec2(cell, cell),
+                    );
+                    let inner = r.shrink(4.0);
+                    let value = game.value(x, y);
+                    if value == 0 {
+                        painter.rect_filled(inner, 8.0, palette.card);
+                        painter.rect_stroke(inner, 8.0, egui::Stroke::new(1.0_f32, palette.line));
+                        continue;
+                    }
+                    let power = (value as f64).log2();
+                    let amount = (0.18 + (power - 1.0).max(0.0) * 0.075).min(0.86) as f32;
+                    let fill = blend(palette.card, palette.accent, amount);
+                    painter.rect_filled(inner, 8.0, fill);
+                    let ink = if amount > 0.55 { palette.on_accent } else { palette.text };
+                    let size = if value >= 1000 {
+                        17.0
+                    } else if value >= 100 {
+                        22.0
+                    } else {
+                        28.0
+                    };
+                    painter.text(
+                        inner.center(),
+                        egui::Align2::CENTER_CENTER,
+                        value.to_string(),
+                        egui::FontId::proportional(size),
+                        ink,
+                    );
+                }
+            }
+            if game.over {
+                let overlay =
+                    egui::Rect::from_center_size(board.center(), egui::vec2(board.width(), 88.0));
+                painter.rect_filled(
+                    overlay,
+                    0.0,
+                    egui::Color32::from_rgba_unmultiplied(
+                        palette.card.r(),
+                        palette.card.g(),
+                        palette.card.b(),
+                        220,
+                    ),
+                );
+                painter.text(
+                    overlay.center() - egui::vec2(0.0, 12.0),
+                    egui::Align2::CENTER_CENTER,
+                    if en { "Game over" } else { "Игра окончена" },
+                    egui::FontId::proportional(19.0),
+                    palette.err,
+                );
+                painter.text(
+                    overlay.center() + egui::vec2(0.0, 14.0),
+                    egui::Align2::CENTER_CENTER,
+                    if en { "Press Restart" } else { "Нажми «Заново»" },
+                    egui::FontId::proportional(12.0),
+                    palette.muted,
+                );
+            }
+
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                if ui.button(if en { "Restart" } else { "Заново" }).clicked() {
+                    game.reset();
+                }
+                ui.label(
+                    egui::RichText::new(format!(
+                        "{}: {}  ·  {}: {}",
+                        if en { "Score" } else { "Счёт" },
+                        game.score,
+                        if en { "Best" } else { "Рекорд" },
+                        *best
+                    ))
+                    .color(palette.muted),
+                );
+            });
+        });
+    if game.score > *best {
+        *best = game.score;
+    }
+    !open
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn merges_lines_like_2048() {
+        let mut score = 0;
+        assert_eq!(merge_line([2, 2, 4, 4], &mut score), [4, 8, 0, 0]);
+        assert_eq!(score, 12);
+
+        let mut score = 0;
+        assert_eq!(merge_line([2, 0, 2, 4], &mut score), [4, 4, 0, 0]);
+        assert_eq!(score, 4);
+
+        let mut score = 0;
+        assert_eq!(merge_line([4, 4, 8, 0], &mut score), [8, 8, 0, 0]);
+        assert_eq!(score, 8);
+
+        let mut score = 0;
+        assert_eq!(merge_line([2, 2, 2, 2], &mut score), [4, 4, 0, 0]);
+        assert_eq!(score, 8);
+    }
+
+    #[test]
+    fn board_starts_with_two_tiles() {
+        let game = Game2048::new();
+        let filled = game.cells.iter().filter(|value| **value != 0).count();
+        assert_eq!(filled, 2);
+        assert_eq!(game.score, 0);
+        assert!(!game.over);
+    }
 }

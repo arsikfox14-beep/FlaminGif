@@ -158,6 +158,35 @@ pub fn probe_size(path: &Path) -> Option<(u32, u32)> {
     None
 }
 
+pub fn probe_fps(path: &Path) -> Option<f64> {
+    let output = command(ffmpeg_path())
+        .arg("-hide_banner")
+        .arg("-i")
+        .arg(path)
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&output.stderr);
+    for line in text.lines() {
+        if !line.contains("Video:") {
+            continue;
+        }
+        let tokens: Vec<&str> = line
+            .split(|ch: char| ch == ',' || ch == ' ')
+            .filter(|token| !token.is_empty())
+            .collect();
+        for (index, token) in tokens.iter().enumerate() {
+            if *token == "fps" && index > 0 {
+                if let Ok(value) = tokens[index - 1].parse::<f64>() {
+                    if value > 0.0 && value < 1000.0 {
+                        return Some(value);
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
 fn dither_name(value: &str) -> &'static str {
     match value {
         "bayer" => "bayer:bayer_scale=3",

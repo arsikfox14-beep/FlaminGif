@@ -25,12 +25,13 @@ struct Attempt {
 }
 
 #[derive(Clone, Debug)]
-struct SpotifyTrack {
+struct MusicTrack {
     title: String,
     artist: String,
+    duration_ms: i64,
 }
 
-impl SpotifyTrack {
+impl MusicTrack {
     fn query(&self) -> String {
         if self.artist.trim().is_empty() {
             self.title.clone()
@@ -38,11 +39,15 @@ impl SpotifyTrack {
             format!("{} {}", self.artist.trim(), self.title.trim())
         }
     }
+
+    fn key(&self) -> String {
+        format!("{}|{}", self.artist.to_lowercase(), self.title.to_lowercase())
+    }
 }
 
 #[derive(Debug)]
-struct SpotifySelection {
-    tracks: Vec<SpotifyTrack>,
+struct MusicSelection {
+    tracks: Vec<MusicTrack>,
     /// Название альбома или плейлиста. Пусто для одиночного трека.
     collection: String,
 }
@@ -136,7 +141,7 @@ fn spotify_playable(item: &Value) -> bool {
         .unwrap_or(true)
 }
 
-fn spotify_artists(entity: &Value) -> String {
+fn join_artists(entity: &Value) -> String {
     entity
         .get("artists")
         .and_then(|v| v.as_array())
@@ -152,7 +157,37 @@ fn spotify_artists(entity: &Value) -> String {
         .unwrap_or_default()
 }
 
-fn parse_spotify_html(html: &str) -> Result<SpotifySelection, String> {
+fn value_i64(entity: &Value, key: &str) -> i64 {
+    entity
+        .get(key)
+        .and_then(|value| value.as_i64())
+        .unwrap_or(0)
+}
+
+fn push_track(
+    tracks: &mut Vec<MusicTrack>,
+    seen: &mut HashSet<String>,
+    title: &str,
+    artist: &str,
+    duration_ms: i64,
+) {
+    let title = title.trim();
+    let artist = artist.trim();
+    if title.is_empty() {
+        return;
+    }
+    let track = MusicTrack {
+        title: title.to_string(),
+        artist: artist.to_string(),
+        duration_ms,
+    };
+    if !seen.insert(track.key()) {
+        return;
+    }
+    tracks.push(track);
+}
+
+fn parse_spotify_html(html: &str) -> Result<MusicSelection, String> {
     let marker = "id=\"__NEXT_DATA__\"";
     let pos = html
         .find(marker)
@@ -204,7 +239,7 @@ fn parse_spotify_html(html: &str) -> Result<SpotifySelection, String> {
         .trim()
         .to_string();
 
-    let mut tracks: Vec<SpotifyTrack> = Vec::new();
+    let mut tracks: Vec<MusicTrack> = Vec::new();
     let mut seen: HashSet<String> = HashSet::new();
     if let Some(list) = entity.get("trackList").and_then(|v| v.as_array()) {
         for item in list {
@@ -226,14 +261,13 @@ fn parse_spotify_html(html: &str) -> Result<SpotifySelection, String> {
             if title.is_empty() {
                 continue;
             }
-            let key = format!("{}|{}", artist.to_lowercase(), title.to_lowercase());
-            if !seen.insert(key) {
-                continue;
-            }
-            tracks.push(SpotifyTrack {
-                title,
-                artist,
-            });
+            push_track(
+                &mut tracks,
+                &mut seen,
+                &title,
+                &artist,
+                value_i64(item, "duration"),
+            );
         }
     }
 
@@ -267,16 +301,17 @@ fn parse_spotify_html(html: &str) -> Result<SpotifySelection, String> {
         if title.is_empty() {
             return Err(lang::t("Не удалось прочитать название трека Spotify.", "Could not read the Spotify track title.").to_string());
         }
-        tracks.push(SpotifyTrack {
+        tracks.push(MusicTrack {
             title,
-            artist: spotify_artists(entity),
+            artist: join_artists(entity),
+            duration_ms: value_i64(entity, "duration"),
         });
     }
 
-    Ok(SpotifySelection { tracks, collection })
+    Ok(MusicSelection { tracks, collection })
 }
 
-fn fetch_spotify_embed(kind: &str, id: &str) -> Result<SpotifySelection, String> {
+fn fetch_spotify_embed(kind: &str, id: &str) -> Result<MusicSelection, String> {
     let url = format!("https://open.spotify.com/embed/{}/{}", kind, id);
     let response = ureq::get(&url)
         .set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
@@ -308,7 +343,7 @@ fn fetch_spotify_embed(kind: &str, id: &str) -> Result<SpotifySelection, String>
 
 /// Запасной путь для одиночного трека: oEmbed часто работает даже там,
 /// где страница Spotify отвечает 451/404.
-fn resolve_spotify_oembed(id: &str) -> Result<SpotifySelection, String> {
+fn resolve_spotify_oembed(id: &str) -> Result<MusicSelection, String> {
     let target = format!("https://open.spotify.com/track/{}", id);
     let api = format!(
         "https://open.spotify.com/oembed?url={}",
@@ -352,16 +387,17 @@ fn resolve_spotify_oembed(id: &str) -> Result<SpotifySelection, String> {
     if title.is_empty() {
         return Err(lang::t("Spotify не вернул название трека.", "Spotify did not return a track title.").to_string());
     }
-    Ok(SpotifySelection {
-        tracks: vec![SpotifyTrack {
+    Ok(MusicSelection {
+        tracks: vec![MusicTrack {
             title,
             artist: String::new(),
+            duration_ms: 0,
         }],
         collection: String::new(),
     })
 }
 
-fn resolve_spotify(url: &str) -> Result<SpotifySelection, String> {
+fn resolve_spotify(url: &str) -> Result<MusicSelection, String> {
     let (kind, id) = spotify_target(url)
         .ok_or_else(|| lang::t(
             "Это не похоже на ссылку Spotify (трек, альбом или плейлист).",
@@ -377,6 +413,186 @@ fn resolve_spotify(url: &str) -> Result<SpotifySelection, String> {
             }
         }
     }
+}
+
+pub fn is_yandex(url: &str) -> bool {
+    !url.trim().is_empty() && url.to_lowercase().contains("music.yandex.")
+}
+
+#[derive(Debug, PartialEq)]
+pub(crate) enum YandexTarget {
+    Track(String),
+    Album(String),
+    Playlist(String, String),
+}
+
+/// Понимает ссылки вида music.yandex.ru/album/1/track/2, /album/1 и
+/// /users/name/playlists/3 (в том числе с /intl-xx/).
+pub(crate) fn parse_yandex_url(url: &str) -> Option<YandexTarget> {
+    let trimmed = url.trim();
+    let lower = trimmed.to_lowercase();
+    let pos = lower.find("music.yandex.")?;
+    let rest = &trimmed[pos..];
+    let slash = rest.find('/')?;
+    let path = &rest[slash + 1..];
+    let path = path.split(|ch| ch == '?' || ch == '#').next().unwrap_or(path);
+    let mut parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
+    if parts
+        .first()
+        .map(|part| part.starts_with("intl-"))
+        .unwrap_or(false)
+    {
+        parts.remove(0);
+    }
+    match parts.as_slice() {
+        ["album", _album, "track", track] => Some(YandexTarget::Track(track.to_string())),
+        ["album", album] => Some(YandexTarget::Album(album.to_string())),
+        ["users", user, "playlists", id] => {
+            Some(YandexTarget::Playlist(user.to_string(), id.to_string()))
+        }
+        _ => None,
+    }
+}
+
+fn text_of(entity: &Value, key: &str) -> String {
+    entity
+        .get(key)
+        .and_then(|value| value.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string()
+}
+
+fn yandex_get(url: &str) -> Result<Value, String> {
+    let response = ureq::get(url)
+        .set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
+        .set("Accept", "application/json")
+        .timeout(std::time::Duration::from_secs(20))
+        .call()
+        .map_err(|err| lang::s(
+            format!("Не удалось открыть Яндекс Музыку: {}", err),
+            format!("Could not open Yandex Music: {}", err),
+        ))?;
+    let text = response.into_string().map_err(|err| lang::s(
+        format!("Не удалось прочитать ответ Яндекс Музыки: {}", err),
+        format!("Could not read the Yandex Music response: {}", err),
+    ))?;
+    serde_json::from_str(&text).map_err(|err| lang::s(
+        format!("Некорректный ответ Яндекс Музыки: {}", err),
+        format!("Invalid Yandex Music response: {}", err),
+    ))
+}
+
+fn resolve_yandex(url: &str) -> Result<MusicSelection, String> {
+    let target = parse_yandex_url(url).ok_or_else(|| lang::t(
+        "Это не похоже на ссылку Яндекс Музыки (трек, альбом или плейлист).",
+        "This does not look like a Yandex Music link (track, album or playlist).",
+    ).to_string())?;
+
+    let mut tracks: Vec<MusicTrack> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut collection = String::new();
+
+    match target {
+        YandexTarget::Track(id) => {
+            let root = yandex_get(&format!("https://api.music.yandex.net/tracks/{}", id))?;
+            if let Some(item) = root
+                .get("result")
+                .and_then(|value| value.as_array())
+                .and_then(|list| list.first())
+            {
+                push_track(
+                    &mut tracks,
+                    &mut seen,
+                    &text_of(item, "title"),
+                    &join_artists(item),
+                    value_i64(item, "durationMs"),
+                );
+            }
+            if tracks.is_empty() {
+                return Err(lang::t(
+                    "Не удалось прочитать трек Яндекс Музыки.",
+                    "Could not read the Yandex Music track.",
+                ).to_string());
+            }
+        }
+        YandexTarget::Playlist(user, id) => {
+            let api = format!(
+                "https://api.music.yandex.net/users/{}/playlists/{}",
+                encode_component(&user),
+                id
+            );
+            let root = yandex_get(&api)?;
+            let result = root.get("result").ok_or_else(|| lang::t(
+                "Не удалось прочитать плейлист Яндекс Музыки.",
+                "Could not read the Yandex Music playlist.",
+            ).to_string())?;
+            collection = text_of(result, "title");
+            if let Some(list) = result.get("tracks").and_then(|value| value.as_array()) {
+                for item in list {
+                    push_track(
+                        &mut tracks,
+                        &mut seen,
+                        &text_of(item, "title"),
+                        &join_artists(item),
+                        value_i64(item, "durationMs"),
+                    );
+                }
+            }
+            if tracks.is_empty() {
+                return Err(lang::t(
+                    "В плейлисте Яндекс Музыки не нашлось треков.",
+                    "No tracks found in the Yandex Music playlist.",
+                ).to_string());
+            }
+            if collection.is_empty() {
+                collection = lang::t("Плейлист Яндекс Музыки", "Yandex Music playlist").to_string();
+            }
+        }
+        YandexTarget::Album(id) => {
+            let root = yandex_get(&format!(
+                "https://api.music.yandex.net/albums/{}/with-tracks",
+                id
+            ))?;
+            let result = root.get("result").ok_or_else(|| lang::t(
+                "Не удалось прочитать альбом Яндекс Музыки.",
+                "Could not read the Yandex Music album.",
+            ).to_string())?;
+            collection = text_of(result, "title");
+            let album_artist = join_artists(result);
+            if let Some(volumes) = result.get("volumes").and_then(|value| value.as_array()) {
+                for volume in volumes {
+                    let Some(list) = volume.as_array() else {
+                        continue;
+                    };
+                    for item in list {
+                        let mut artist = join_artists(item);
+                        if artist.is_empty() {
+                            artist = album_artist.clone();
+                        }
+                        push_track(
+                            &mut tracks,
+                            &mut seen,
+                            &text_of(item, "title"),
+                            &artist,
+                            value_i64(item, "durationMs"),
+                        );
+                    }
+                }
+            }
+            if tracks.is_empty() {
+                return Err(lang::t(
+                    "В альбоме Яндекс Музыки не нашлось треков.",
+                    "No tracks found in the Yandex Music album.",
+                ).to_string());
+            }
+            if collection.is_empty() {
+                collection = lang::t("Альбом Яндекс Музыки", "Yandex Music album").to_string();
+            }
+        }
+    }
+
+    Ok(MusicSelection { tracks, collection })
 }
 
 /// Короткая информация о ссылке Spotify для `--spotify`.
@@ -448,6 +664,275 @@ fn fail(progress: &SharedProgress, error: &str) -> String {
     error.to_string()
 }
 
+#[derive(Clone, Debug, Default)]
+struct SearchHit {
+    id: String,
+    title: String,
+    uploader: String,
+    duration: f64,
+    score: f64,
+}
+
+fn normalize_match(value: &str) -> String {
+    value
+        .to_lowercase()
+        .replace('ё', "е")
+        .chars()
+        .map(|ch| if ch.is_alphanumeric() { ch } else { ' ' })
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+const MATCH_STOP_WORDS: &[&str] = &[
+    "official", "audio", "video", "music", "lyrics", "lyric", "topic", "feat", "ft", "prod",
+    "remaster", "remastered", "version", "the", "a", "an", "and", "и", "в", "на", "с", "из",
+    "по", "для", "new", "full", "hq", "hd",
+];
+
+fn match_words(value: &str) -> HashSet<String> {
+    value
+        .split_whitespace()
+        .filter(|word| !MATCH_STOP_WORDS.contains(word))
+        .map(|word| word.to_string())
+        .collect()
+}
+
+fn match_score(track: &MusicTrack, hit: &SearchHit) -> f64 {
+    let wanted = normalize_match(&track.title);
+    if wanted.is_empty() {
+        return -100.0;
+    }
+    let title = normalize_match(&hit.title);
+    let uploader = normalize_match(&hit.uploader);
+    let wanted_words = match_words(&wanted);
+    let title_words = match_words(&title);
+    let uploader_words = match_words(&uploader);
+
+    let mut matched = 0;
+    for word in &wanted_words {
+        if title_words.contains(word) || uploader_words.contains(word) {
+            matched += 1;
+        }
+    }
+    let mut title_score = if wanted_words.is_empty() {
+        0.0
+    } else {
+        matched as f64 / wanted_words.len() as f64
+    };
+    if title.contains(&wanted) || wanted.contains(&title) {
+        title_score = 1.0;
+    }
+    // Название должно совпадать: одного исполнителя и длительности мало,
+    // иначе вместо трека скачивается другая песня.
+    if title_score < 0.5 {
+        return -5.0;
+    }
+
+    let artist = normalize_match(&track.artist);
+    let artist_score = if artist.is_empty() {
+        0.0
+    } else {
+        let artist_words = match_words(&artist);
+        if artist_words.is_empty() {
+            0.0
+        } else {
+            let found = artist_words
+                .iter()
+                .filter(|word| title_words.contains(*word) || uploader_words.contains(*word))
+                .count();
+            found as f64 / artist_words.len() as f64
+        }
+    };
+
+    let duration_score = if track.duration_ms > 0 && hit.duration > 0.0 {
+        let diff = (hit.duration - track.duration_ms as f64 / 1000.0).abs();
+        if diff <= 2.0 {
+            0.35
+        } else if diff <= 6.0 {
+            0.25
+        } else if diff <= 12.0 {
+            0.10
+        } else if diff <= 25.0 {
+            -0.15
+        } else {
+            -0.55
+        }
+    } else {
+        0.0
+    };
+
+    let mut score = title_score * 0.58 + artist_score * 0.24 + duration_score;
+    let bad = [
+        "cover",
+        "remix",
+        "nightcore",
+        "8d",
+        "sped up",
+        "slowed",
+        "instrumental",
+        "karaoke",
+        "reaction",
+        "live",
+        "concert",
+        "tutorial",
+        "shorts",
+        "meme",
+        "прикол",
+        "кавер",
+    ];
+    for word in bad {
+        if title.contains(word) && !wanted.contains(word) {
+            score -= 0.30;
+            break;
+        }
+    }
+    if uploader.contains("topic") || uploader.contains("official") {
+        score += 0.06;
+    }
+    score
+}
+
+fn best_hit(track: &MusicTrack, hits: &[SearchHit]) -> Option<SearchHit> {
+    let mut best: Option<SearchHit> = None;
+    for hit in hits {
+        let mut hit = hit.clone();
+        hit.score = match_score(track, &hit);
+        if best
+            .as_ref()
+            .map(|current| hit.score > current.score)
+            .unwrap_or(true)
+        {
+            best = Some(hit);
+        }
+    }
+    best
+}
+
+fn search_candidates(query: &str, count: usize, cancel: &CancelFlag) -> Vec<SearchHit> {
+    let output = command(ytdlp_path())
+        .arg("--ignore-config")
+        .arg("--no-warnings")
+        .arg("--color")
+        .arg("never")
+        .arg("--simulate")
+        .arg("--flat-playlist")
+        .arg("--no-playlist")
+        .arg("--print")
+        .arg("%(id)s\t%(title)s\t%(duration)s\t%(uploader)s")
+        .arg(format!("ytsearch{}:{}", count.max(1), query))
+        .stdin(Stdio::null())
+        .output();
+    let Ok(output) = output else {
+        return Vec::new();
+    };
+    if cancel.load(Ordering::Relaxed) {
+        return Vec::new();
+    }
+    let mut hits = Vec::new();
+    let text = String::from_utf8_lossy(&output.stdout);
+    for line in text.lines() {
+        let mut parts = line.split('\t');
+        let id = parts.next().unwrap_or("").trim();
+        let title = parts.next().unwrap_or("").trim();
+        if id.is_empty() || title.is_empty() {
+            continue;
+        }
+        let duration = parts
+            .next()
+            .and_then(|value| value.trim().parse::<f64>().ok())
+            .unwrap_or(0.0);
+        let uploader = parts.next().unwrap_or("").trim();
+        hits.push(SearchHit {
+            id: id.to_string(),
+            title: title.to_string(),
+            uploader: uploader.to_string(),
+            duration,
+            score: 0.0,
+        });
+        if hits.len() >= count {
+            break;
+        }
+    }
+    hits
+}
+
+/// Ищет точное совпадение на YouTube по названию, исполнителю и длительности.
+fn find_target(track: &MusicTrack, cancel: &CancelFlag) -> Result<String, String> {
+    let title = track.title.trim();
+    let query = track.query();
+    let mut queries: Vec<String> = Vec::new();
+    if !query.trim().is_empty() {
+        queries.push(query.trim().to_string());
+    }
+    if !title.is_empty() {
+        queries.push(title.to_string());
+        queries.push(format!("{} official audio", title));
+    }
+    if queries.is_empty() {
+        return Err(lang::t("Пустое название трека.", "Empty track title.").to_string());
+    }
+
+    let mut pool: Vec<SearchHit> = Vec::new();
+    let mut ids: HashSet<String> = HashSet::new();
+    for query in &queries {
+        for hit in search_candidates(query, 10, cancel) {
+            if ids.insert(hit.id.clone()) {
+                pool.push(hit);
+            }
+        }
+        if cancel.load(Ordering::Relaxed) {
+            return Err(lang::t("Отменено", "Cancelled").to_string());
+        }
+        if let Some(early) = best_hit(track, &pool) {
+            if early.score >= 0.8 {
+                return Ok(format!("https://www.youtube.com/watch?v={}", early.id));
+            }
+        }
+    }
+
+    match best_hit(track, &pool) {
+        Some(best) if best.score >= 0.5 => {
+            Ok(format!("https://www.youtube.com/watch?v={}", best.id))
+        }
+        _ => Err(lang::s(
+            format!("Не нашлось точного совпадения на YouTube: {}", track.query()),
+            format!("No exact match found on YouTube: {}", track.query()),
+        )),
+    }
+}
+
+fn probe_playlist_title(url: &str, cancel: &CancelFlag) -> String {
+    let output = command(ytdlp_path())
+        .arg("--ignore-config")
+        .arg("--no-warnings")
+        .arg("--color")
+        .arg("never")
+        .arg("--simulate")
+        .arg("--flat-playlist")
+        .arg("--no-playlist")
+        .arg("--playlist-end")
+        .arg("1")
+        .arg("--print")
+        .arg("%(playlist_title)s")
+        .arg(url)
+        .stdin(Stdio::null())
+        .output();
+    let Ok(output) = output else {
+        return String::new();
+    };
+    if cancel.load(Ordering::Relaxed) {
+        return String::new();
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    text.lines()
+        .map(|line| line.trim())
+        .find(|line| !line.is_empty() && *line != "NA")
+        .unwrap_or("")
+        .to_string()
+}
+
 pub fn download(
     opts: &DownloadOptions,
     progress: SharedProgress,
@@ -463,14 +948,30 @@ pub fn download(
     let mut audio = opts.audio;
     let mut audio_format = opts.audio_format.clone();
 
-    if is_spotify(&opts.url) {
+    let spotify = is_spotify(&opts.url);
+    let yandex = is_yandex(&opts.url);
+    let music = spotify || yandex;
+
+    if music {
         {
             let mut p = progress.lock().unwrap();
             p.running = true;
             p.percent = 0.0;
-            p.stage = lang::t("Получаем данные Spotify…", "Reading Spotify data…").to_string();
+            p.stage = if yandex {
+                lang::t(
+                    "Получаем данные Яндекс Музыки…",
+                    "Reading Yandex Music data…",
+                )
+                .to_string()
+            } else {
+                lang::t("Получаем данные Spotify…", "Reading Spotify data…").to_string()
+            };
         }
-        let selection = match resolve_spotify(&opts.url) {
+        let selection = match if yandex {
+            resolve_yandex(&opts.url)
+        } else {
+            resolve_spotify(&opts.url)
+        } {
             Ok(selection) => selection,
             Err(err) => {
                 let _ = fs::remove_file(&list);
@@ -482,58 +983,35 @@ pub fn download(
             audio_format = "mp3".to_string();
         }
 
-        if selection.collection.is_empty() {
-            let track = &selection.tracks[0];
-            let target = format!("ytsearch1:{} official audio", track.query());
-            let outcome = run_single(
-                &target,
-                audio,
-                &audio_format,
-                &opts.quality,
-                &opts.output_dir,
-                &list,
-                &progress,
-                &cancel,
-                0.0,
-                100.0,
-                "",
-            );
-            let _ = fs::remove_file(&list);
-            return match outcome {
-                Ok(path) => {
-                    let mut p = progress.lock().unwrap();
-                    p.running = false;
-                    p.percent = 100.0;
-                    p.stage = lang::t("Готово", "Done").to_string();
-                    p.output = Some(path.clone());
-                    Ok(path)
-                }
-                Err(err) => Err(fail(&progress, &err)),
-            };
-        }
-
-        let folder = collection_folder(&opts.output_dir, &selection.collection);
-        if let Err(err) = fs::create_dir_all(&folder) {
-            let _ = fs::remove_file(&list);
-            return Err(fail(&progress, &lang::s(
-                format!("Не удалось создать папку: {}", err),
-                format!("Could not create the folder: {}", err),
-            )));
-        }
-        {
-            let mut p = progress.lock().unwrap();
-            let name = folder
-                .file_name()
-                .and_then(|v| v.to_str())
-                .unwrap_or(lang::t("Плейлист", "Playlist"));
-            p.stage = lang::s(
-                format!("Плейлист: {}", name),
-                format!("Playlist: {}", name),
-            );
-        }
-
         let total = selection.tracks.len();
-        let span = 100.0 / total as f32;
+        // Одиночный трек сохраняем прямо в папку загрузки, без подпапки.
+        let single = total <= 1;
+        let folder = if !selection.collection.is_empty() && !single {
+            let folder = collection_folder(&opts.output_dir, &selection.collection);
+            if let Err(err) = fs::create_dir_all(&folder) {
+                let _ = fs::remove_file(&list);
+                return Err(fail(&progress, &lang::s(
+                    format!("Не удалось создать папку: {}", err),
+                    format!("Could not create the folder: {}", err),
+                )));
+            }
+            {
+                let mut p = progress.lock().unwrap();
+                let name = folder
+                    .file_name()
+                    .and_then(|v| v.to_str())
+                    .unwrap_or(lang::t("Плейлист", "Playlist"));
+                p.stage = lang::s(
+                    format!("Плейлист: {}", name),
+                    format!("Playlist: {}", name),
+                );
+            }
+            folder
+        } else {
+            opts.output_dir.clone()
+        };
+
+        let span = 100.0 / total.max(1) as f32;
         let mut saved: Vec<PathBuf> = Vec::new();
         let mut last_error = String::new();
         let mut failed = 0usize;
@@ -557,7 +1035,28 @@ pub fn download(
                     )
                 };
             }
-            let target = format!("ytsearch1:{} official audio", track.query());
+            let target = match find_target(track, &cancel) {
+                Ok(target) => target,
+                Err(err) => {
+                    if err == lang::t("Отменено", "Cancelled") {
+                        let _ = fs::remove_file(&list);
+                        return Err(fail(&progress, lang::t("Отменено", "Cancelled")));
+                    }
+                    failed += 1;
+                    last_error = err;
+                    let mut p = progress.lock().unwrap();
+                    p.percent = if total > 1 {
+                        (index + 1) as f32 * span
+                    } else {
+                        100.0
+                    };
+                    p.stage = lang::s(
+                        format!("Пропущено: {}", track.title),
+                        format!("Skipped: {}", track.title),
+                    );
+                    continue;
+                }
+            };
             let label = if total > 1 {
                 lang::s(
                     format!("{} из {} · {}", index + 1, total, track.title),
@@ -623,12 +1122,40 @@ pub fn download(
         return Ok(result);
     }
 
+    // Плейлист отличается от обычного видео: yt-dlp отдаёт для него
+    // название подборки. Тогда создаём отдельную папку.
+    let collection = probe_playlist_title(opts.url.trim(), &cancel);
+    let folder = if !collection.is_empty() {
+        let folder = collection_folder(&opts.output_dir, &collection);
+        if let Err(err) = fs::create_dir_all(&folder) {
+            let _ = fs::remove_file(&list);
+            return Err(fail(&progress, &lang::s(
+                format!("Не удалось создать папку: {}", err),
+                format!("Could not create the folder: {}", err),
+            )));
+        }
+        {
+            let mut p = progress.lock().unwrap();
+            let name = folder
+                .file_name()
+                .and_then(|v| v.to_str())
+                .unwrap_or(lang::t("Плейлист", "Playlist"));
+            p.stage = lang::s(
+                format!("Плейлист: {}", name),
+                format!("Playlist: {}", name),
+            );
+        }
+        folder
+    } else {
+        opts.output_dir.clone()
+    };
+
     let outcome = run_single(
         opts.url.trim(),
         audio,
         &audio_format,
         &opts.quality,
-        &opts.output_dir,
+        &folder,
         &list,
         &progress,
         &cancel,
@@ -951,6 +1478,7 @@ mod tests {
         assert_eq!(selection.collection, "Test Album");
         assert_eq!(selection.tracks.len(), 2);
         assert_eq!(selection.tracks[0].query(), "Artist One");
+        assert_eq!(selection.tracks[0].duration_ms, 1000);
     }
 
     #[test]
@@ -980,5 +1508,62 @@ mod tests {
             parse_spotify_url("spotify:playlist:xyz789"),
             Some(("playlist".to_string(), "xyz789".to_string()))
         );
+    }
+
+    #[test]
+    fn parses_yandex_links() {
+        assert_eq!(
+            parse_yandex_url("https://music.yandex.ru/album/123/track/456?si=x"),
+            Some(YandexTarget::Track("456".to_string()))
+        );
+        assert_eq!(
+            parse_yandex_url("https://music.yandex.com/intl-ru/album/123"),
+            Some(YandexTarget::Album("123".to_string()))
+        );
+        assert_eq!(
+            parse_yandex_url("https://music.yandex.kz/users/name/playlists/789"),
+            Some(YandexTarget::Playlist(
+                "name".to_string(),
+                "789".to_string()
+            ))
+        );
+        assert!(parse_yandex_url("https://music.yandex.ru/").is_none());
+        assert!(is_yandex("https://music.yandex.by/album/1"));
+        assert!(!is_yandex("https://open.spotify.com/track/1"));
+    }
+
+    #[test]
+    fn matches_only_the_right_title() {
+        let track = MusicTrack {
+            title: "GIRL HELL 1999".to_string(),
+            artist: "femtanyl".to_string(),
+            duration_ms: 146000,
+        };
+        let good = SearchHit {
+            id: "good".to_string(),
+            title: "femtanyl - GIRL HELL 1999 (Official Audio)".to_string(),
+            uploader: "femtanyl".to_string(),
+            duration: 146.0,
+            ..Default::default()
+        };
+        assert!(match_score(&track, &good) >= 0.8);
+
+        let wrong = SearchHit {
+            id: "wrong".to_string(),
+            title: "Some other song".to_string(),
+            uploader: "someone".to_string(),
+            duration: 146.0,
+            ..Default::default()
+        };
+        assert!(match_score(&track, &wrong) < 0.5);
+
+        let cover = SearchHit {
+            id: "cover".to_string(),
+            title: "GIRL HELL 1999 (cover)".to_string(),
+            uploader: "someone".to_string(),
+            duration: 146.0,
+            ..Default::default()
+        };
+        assert!(match_score(&track, &cover) < match_score(&track, &good));
     }
 }

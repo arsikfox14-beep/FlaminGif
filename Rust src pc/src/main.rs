@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod announcements;
 mod decor;
 mod download;
 mod editor;
@@ -19,6 +20,7 @@ use egui::{
 };
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -27,7 +29,7 @@ use settings::Settings;
 use theme::{Palette, ThemeKind};
 
 /// Версия Rust-сборки (Rust OBT).
-const APP_VERSION: &str = "1.4";
+const APP_VERSION: &str = "1.5";
 
 #[cfg(windows)]
 fn set_window_theme(dark: bool, bg: Color32) -> bool {
@@ -170,6 +172,9 @@ struct App {
     show_settings: bool,
     show_download: bool,
     show_credits: bool,
+    show_announcements: bool,
+    announcements: Arc<Mutex<Vec<announcements::Announcement>>>,
+    announcements_done: Arc<std::sync::atomic::AtomicBool>,
     games: games::Games,
     editor: editor::Editor,
     gif_tools: gif_tools::GifTools,
@@ -249,6 +254,24 @@ impl App {
         if args.iter().any(|a| a == "--block") {
             games.active = Some(games::GameKind::Block);
         }
+        if args.iter().any(|a| a == "--2048") {
+            games.open = true;
+            games.active = Some(games::GameKind::Game2048);
+        }
+        let announcements_store: Arc<Mutex<Vec<announcements::Announcement>>> =
+            Arc::new(Mutex::new(Vec::new()));
+        let announcements_done = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        {
+            let store = announcements_store.clone();
+            let done = announcements_done.clone();
+            thread::spawn(move || {
+                let items = announcements::fetch();
+                if let Ok(mut guard) = store.lock() {
+                    *guard = items;
+                }
+                done.store(true, Ordering::Relaxed);
+            });
+        }
         let mut settings = Settings::load();
         let still = still_background_path(&settings.background_path);
         if still != settings.background_path {
@@ -288,6 +311,9 @@ impl App {
             show_settings: args.iter().any(|a| a == "--settings-window"),
             show_download: args.iter().any(|a| a == "--download-window"),
             show_credits: false,
+            show_announcements: args.iter().any(|a| a == "--announcements"),
+            announcements: announcements_store,
+            announcements_done,
             games,
             editor,
             gif_tools,
@@ -680,6 +706,24 @@ fn icon_button(ui: &mut egui::Ui, palette: &Palette, icon: icons::Icon, tooltip:
     response.on_hover_text(tooltip).clicked()
 }
 
+fn bell_button(ui: &mut egui::Ui, palette: &Palette, unread: bool, tooltip: &str) -> bool {
+    let (rect, response) = ui.allocate_exact_size(Vec2::splat(38.0), Sense::click());
+    let painter = ui.painter().clone();
+    if response.hovered() {
+        painter.rect_filled(rect, 10.0, palette.card2);
+    }
+    icons::draw(
+        &painter,
+        rect.shrink(6.0),
+        icons::Icon::Bell,
+        if response.hovered() { palette.accent } else { palette.text },
+    );
+    if unread {
+        painter.circle_filled(Pos2::new(rect.right() - 10.0, rect.top() + 10.0), 4.0, palette.err);
+    }
+    response.on_hover_text(tooltip).clicked()
+}
+
 fn discord_button(
     ui: &mut egui::Ui,
     palette: &Palette,
@@ -791,6 +835,9 @@ impl eframe::App for App {
         }
         self.tick_convert(ctx);
         self.editor.tick();
+        if !self.announcements_done.load(Ordering::Relaxed) {
+            ctx.request_repaint_after(Duration::from_millis(250));
+        }
 
         if let Some(dropped) = ctx.input(|i| i.raw.dropped_files.first().and_then(|f| f.path.clone())) {
             self.set_input(dropped, ctx);
@@ -830,6 +877,42 @@ impl eframe::App for App {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.spacing_mut().item_spacing.x = 3.0;
                         ui.add_space(24.0);
+                        let unread = self
+                            .announcements
+                            .lock()
+                            .map(|items| {
+                                items.iter().any(|item| {
+                                    announcements::is_unread(
+                                        item,
+                                        &self.settings.announcements_seen,
+                                        APP_VERSION,
+                                    )
+                                })
+                            })
+                            .unwrap_or(false);
+                        if bell_button(
+                            ui,
+                            &self.palette,
+                            unread,
+                            self.tr("Объявления · история изменений", "Announcements · change history"),
+                        ) {
+                            self.show_announcements = true;
+                            {
+                                if let Ok(items) = self.announcements.lock() {
+                                    for item in items.iter() {
+                                        if !self
+                                            .settings
+                                            .announcements_seen
+                                            .iter()
+                                            .any(|id| id.eq_ignore_ascii_case(&item.id))
+                                        {
+                                            self.settings.announcements_seen.push(item.id.clone());
+                                        }
+                                    }
+                                }
+                            }
+                            self.save_settings();
+                        }
                         if icon_button(ui, &self.palette, icons::Icon::Heart, self.tr("Поддержать проект · Donate", "Support · Donate")) {
                             let _ = open::that("https://www.donationalerts.com/r/arsikfox16");
                         }
@@ -854,7 +937,7 @@ impl eframe::App for App {
                                 self.editor.open = true;
                             }
                         }
-                        if icon_button(ui, &self.palette, icons::Icon::Gamepad, self.tr("Игры · Змейка, Сапёр, Блок Бласт", "Games · Snake, Minesweeper, Block Blast")) {
+                        if icon_button(ui, &self.palette, icons::Icon::Gamepad, self.tr("Игры · Змейка, Сапёр, Блок Бласт, 2048", "Games · Snake, Minesweeper, Block Blast, 2048")) {
                             self.games.open = true;
                         }
                         ui.label(
@@ -975,6 +1058,7 @@ impl eframe::App for App {
                 games::GameKind::Snake => games::show_snake(ctx, &self.palette, &mut self.games.snake, &mut self.settings.snake_best, self.lang_en),
                 games::GameKind::Mines => games::show_mines(ctx, &self.palette, &mut self.games.mines, &mut self.settings.mines_best, self.lang_en),
                 games::GameKind::Block => games::show_block(ctx, &self.palette, &mut self.games.block, &mut self.settings.block_best, self.lang_en),
+                games::GameKind::Game2048 => games::show_2048(ctx, &self.palette, &mut self.games.game2048, &mut self.settings.game2048_best, self.lang_en),
             };
             if closed {
                 self.games.active = None;
@@ -990,6 +1074,20 @@ impl eframe::App for App {
         }
         if self.show_credits {
             show_credits(ctx, &self.palette, &mut self.show_credits, self.lang_en);
+        }
+        if self.show_announcements {
+            let items = self
+                .announcements
+                .lock()
+                .map(|guard| guard.clone())
+                .unwrap_or_default();
+            announcements::show_window(
+                ctx,
+                &self.palette,
+                &mut self.show_announcements,
+                &items,
+                self.lang_en,
+            );
         }
         // Info badge
         let screen = ctx.screen_rect();
@@ -1284,7 +1382,7 @@ fn settings_window(app: &mut App, ctx: &egui::Context) {
             if ui.button(app.tr("Проверить обновления", "Check updates")).clicked() {
                 let _ = open::that("https://github.com/arsikfox14-beep/FlaminGif/releases");
             }
-            ui.label(RichText::new(app.tr("Rust OBT · версия 1.4", "Rust OBT · version 1.4")).size(10.5).color(app.palette.muted2));
+            ui.label(RichText::new(app.tr("Rust OBT · версия 1.5", "Rust OBT · version 1.5")).size(10.5).color(app.palette.muted2));
             if ui.button(app.tr("Сохранить", "Save")).clicked() {
                 app.save_settings();
                 app.show_settings = false;
@@ -1328,13 +1426,15 @@ fn download_window(app: &mut App, ctx: &egui::Context) {
             });
             ui.add_space(6.0);
             let spotify = crate::download::is_spotify(&app.download.url);
-            if spotify {
+            let yandex = crate::download::is_yandex(&app.download.url);
+            let music = spotify || yandex;
+            if music {
                 app.download.audio = true;
             }
             let video_label = app.tr("Видео", "Video");
             let audio_label = app.tr("Музыка", "Audio");
             ui.horizontal(|ui| {
-                ui.add_enabled_ui(!spotify, |ui| {
+                ui.add_enabled_ui(!music, |ui| {
                     ui.radio_value(&mut app.download.audio, false, video_label);
                 });
                 ui.radio_value(&mut app.download.audio, true, audio_label);
@@ -1343,6 +1443,15 @@ fn download_window(app: &mut App, ctx: &egui::Context) {
                         RichText::new(app.tr(
                             "Spotify → MP3 через поиск YouTube",
                             "Spotify → MP3 via YouTube search",
+                        ))
+                        .size(10.5)
+                        .color(app.palette.accent),
+                    );
+                } else if yandex {
+                    ui.label(
+                        RichText::new(app.tr(
+                            "Яндекс Музыка → MP3 через поиск YouTube",
+                            "Yandex Music → MP3 via YouTube search",
                         ))
                         .size(10.5)
                         .color(app.palette.accent),
@@ -1441,6 +1550,23 @@ fn run_selftest() -> bool {
     println!("FlaminGif Rust OBT selftest, version {}", APP_VERSION);
     let ffmpeg = ffmpeg::ffmpeg_path();
     println!("ffmpeg: {}", ffmpeg.display());
+    let mut merge_score = 0;
+    let merged = games::merge_line([2, 2, 4, 4], &mut merge_score);
+    if merged == [4, 8, 0, 0] && merge_score == 12 {
+        println!("OK   2048 merge");
+    } else {
+        println!("FAIL 2048 merge: {:?} score {}", merged, merge_score);
+        return false;
+    }
+    match download::parse_yandex_url("https://music.yandex.ru/album/1/track/2") {
+        Some(download::YandexTarget::Track(id)) if id == "2" => {
+            println!("OK   Yandex Music link");
+        }
+        other => {
+            println!("FAIL Yandex Music link: {:?}", other);
+            return false;
+        }
+    }
     let dir = std::env::temp_dir().join("flamingif-rs-selftest");
     let _ = std::fs::remove_dir_all(&dir);
     if std::fs::create_dir_all(&dir).is_err() {
