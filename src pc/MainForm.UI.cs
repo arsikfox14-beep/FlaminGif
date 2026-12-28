@@ -53,6 +53,12 @@ namespace FlaminGif
         private PillButton openButton;
 
         private EmptyState emptyState;
+        private Card settingsCard;
+        private Card resultCard;
+        private Panel sidebar;
+        private Label pageTitle;
+        private Label pageSubtitle;
+        private Label settingsSubtitle;
 
         private static Label Lbl(string text, Font font, Color color, int x, int y, int w, int h,
             ContentAlignment align)
@@ -83,8 +89,9 @@ namespace FlaminGif
             BackColor = Ui.Bg;
             Font = Ui.Base;
             AutoScaleMode = AutoScaleMode.None;
-            ClientSize = new Size(Ui.P(960), Ui.P(580));
+            ClientSize = new Size(Ui.P(1060), Ui.P(634));
             FormBorderStyle = FormBorderStyle.FixedSingle;
+            SizeGripStyle = SizeGripStyle.Hide;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
             DoubleBuffered = true;
@@ -94,55 +101,82 @@ namespace FlaminGif
             }
             catch { }
 
+            // Keep every tool action in one compact icon rail.
+            sidebar = new Panel();
+            sidebar.BackColor = Ui.Card;
+            sidebar.Tag = "surface";
+            sidebar.SetBounds(0, 0, Ui.P(68), ClientSize.Height);
+            sidebar.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
+            sidebar.Paint += delegate(object s, PaintEventArgs e)
+            {
+                using (Pen pen = new Pen(Ui.Border))
+                    e.Graphics.DrawLine(pen, sidebar.Width - 1, 0, sidebar.Width - 1, sidebar.Height);
+            };
+            Controls.Add(sidebar);
+
             LogoBadge logo = new LogoBadge();
-            logo.SetBounds(Ui.P(24), Ui.P(14), Ui.P(38), Ui.P(38));
-            Controls.Add(logo);
-
-            Controls.Add(Lbl(Program.AppName, Ui.Logo, Ui.Text, 70, 10, 240, 28));
-            Controls.Add(Lbl("видео и картинки → GIF",
-                Ui.Small, Ui.Muted, 71, 36, 300, 18));
-            Controls.Add(Lbl("v" + Program.Version + " · локально", Ui.Tiny, Ui.Faint,
-                480, 24, 168, 18, ContentAlignment.MiddleRight));
-
-            bellButton = new IconButton(IconKind.Bell);
-            bellButton.SetBounds(Ui.P(652), Ui.P(16), Ui.P(32), Ui.P(32));
-            bellButton.Click += delegate { ShowAnnouncements(); };
-            Controls.Add(bellButton);
-
+            logo.SetBounds(Ui.P(15), Ui.P(16), Ui.P(38), Ui.P(38));
+            sidebar.Controls.Add(logo);
             gameButton = new IconButton(IconKind.Gamepad);
-            gameButton.SetBounds(Ui.P(688), Ui.P(16), Ui.P(32), Ui.P(32));
+            gameButton.SetBounds(Ui.P(14), Ui.P(72), Ui.P(40), Ui.P(40));
             gameButton.Click += delegate { OpenGame(); };
-            Controls.Add(gameButton);
+            sidebar.Controls.Add(gameButton);
 
             editorButton = new IconButton(IconKind.Editor);
-            editorButton.SetBounds(Ui.P(724), Ui.P(16), Ui.P(32), Ui.P(32));
+            editorButton.SetBounds(Ui.P(14), Ui.P(120), Ui.P(40), Ui.P(40));
             editorButton.Click += delegate { OpenEditor(); };
-            Controls.Add(editorButton);
+            sidebar.Controls.Add(editorButton);
 
             gifToolsButton = new IconButton(IconKind.Frames);
-            gifToolsButton.SetBounds(Ui.P(760), Ui.P(16), Ui.P(32), Ui.P(32));
+            gifToolsButton.SetBounds(Ui.P(14), Ui.P(168), Ui.P(40), Ui.P(40));
             gifToolsButton.Click += delegate { OpenGifTools(); };
-            Controls.Add(gifToolsButton);
+            sidebar.Controls.Add(gifToolsButton);
 
             downloadsButton = new IconButton(IconKind.Download);
-            downloadsButton.SetBounds(Ui.P(796), Ui.P(16), Ui.P(32), Ui.P(32));
+            downloadsButton.SetBounds(Ui.P(14), Ui.P(216), Ui.P(40), Ui.P(40));
             downloadsButton.Click += delegate { OpenMediaDownload(false); };
-            Controls.Add(downloadsButton);
+            sidebar.Controls.Add(downloadsButton);
 
-            settingsButton = new IconButton(IconKind.Settings);
-            settingsButton.SetBounds(Ui.P(832), Ui.P(16), Ui.P(32), Ui.P(32));
-            settingsButton.Click += delegate { OpenSettings(); };
-            Controls.Add(settingsButton);
+            IconButton convertButtonRail = new IconButton(IconKind.Convert);
+            convertButtonRail.SetBounds(Ui.P(14), Ui.P(264), Ui.P(40), Ui.P(40));
+            convertButtonRail.Active = true;
+            sidebar.Controls.Add(convertButtonRail);
 
             discordButton = new IconButton(IconKind.Discord);
-            discordButton.SetBounds(Ui.P(868), Ui.P(16), Ui.P(32), Ui.P(32));
+            discordButton.SetBounds(Ui.P(14), ClientSize.Height - Ui.P(230), Ui.P(40), Ui.P(40));
+            discordButton.Anchor = AnchorStyles.Left | AnchorStyles.Bottom;
             discordButton.Click += delegate { OpenLink("https://discord.gg/yMaS9HbjHV"); };
-            Controls.Add(discordButton);
-
+            sidebar.Controls.Add(discordButton);
             donateButton = new IconButton(IconKind.Donate);
-            donateButton.SetBounds(Ui.P(904), Ui.P(16), Ui.P(32), Ui.P(32));
+            donateButton.SetBounds(Ui.P(14), ClientSize.Height - Ui.P(182), Ui.P(40), Ui.P(40));
+            donateButton.Anchor = AnchorStyles.Left | AnchorStyles.Bottom;
             donateButton.Click += delegate { OpenLink("https://www.donationalerts.com/r/arsikfox16"); };
-            Controls.Add(donateButton);
+            sidebar.Controls.Add(donateButton);
+
+            settingsButton = new IconButton(IconKind.Settings);
+            settingsButton.SetBounds(Ui.P(14), ClientSize.Height - Ui.P(134), Ui.P(40), Ui.P(40));
+            settingsButton.Anchor = AnchorStyles.Left | AnchorStyles.Bottom;
+            settingsButton.Click += delegate { OpenSettings(); };
+            sidebar.Controls.Add(settingsButton);
+
+            bellButton = new IconButton(IconKind.Bell);
+            bellButton.SetBounds(Ui.P(14), ClientSize.Height - Ui.P(86), Ui.P(40), Ui.P(40));
+            bellButton.Anchor = AnchorStyles.Left | AnchorStyles.Bottom;
+            bellButton.Click += delegate { ShowAnnouncements(); };
+            sidebar.Controls.Add(bellButton);
+
+            infoBadge = new InfoBadge();
+            infoBadge.InfoText = "Coder: ChatGPT 6 Luna, arsikfox14\n" +
+                "Alpha-tester: dismasdismavich\nBeta-tester: ?\nDonaters: ?";
+            infoBadge.SetBounds(Ui.P(23), ClientSize.Height - Ui.P(32), Ui.P(22), Ui.P(22));
+            infoBadge.Anchor = AnchorStyles.Left | AnchorStyles.Bottom;
+            infoBadge.Click += delegate { ShowCredits(); };
+            sidebar.Controls.Add(infoBadge);
+
+            pageTitle = Lbl(Loc.T("FlaminGif"), Ui.H1, Ui.Text, 94, 14, 440, 32);
+            Controls.Add(pageTitle);
+            pageSubtitle = Lbl(Loc.T("Создать GIF · локальная конвертация видео и изображений"), Ui.Small, Ui.Muted, 96, 46, 560, 20);
+            Controls.Add(pageSubtitle);
 
             headerTip = new ToolTip();
             headerTip.SetToolTip(gameButton, Loc.T("Игры · Змейка, Сапёр, Блок Бласт"));
@@ -154,25 +188,15 @@ namespace FlaminGif
             headerTip.SetToolTip(discordButton, Loc.T("Discord — чат сообщества"));
             headerTip.SetToolTip(donateButton, Loc.T("Поддержать проект · Donate"));
 
-            const string credits =
-                "Coder: deepseek v4.1 flash 1017, arsikfox14\n" +
-                "Alpha-tester: dismasdismavich\n" +
-                "Beta-tester: sosiska_0, d.i.0, fagy0gurt\n" +
-                "Donaters: none";
-            infoBadge = new InfoBadge();
-            infoBadge.InfoText = credits;
-            infoBadge.SetBounds(Ui.P(914), Ui.P(552), Ui.P(22), Ui.P(22));
-            infoBadge.Click += delegate { ShowCredits(); };
-            Controls.Add(infoBadge);
-
             headerTip.AutoPopDelay = 15000;
             headerTip.InitialDelay = 250;
             headerTip.ReshowDelay = 100;
             headerTip.ShowAlways = true;
-            headerTip.SetToolTip(infoBadge, credits);
+            headerTip.SetToolTip(infoBadge, infoBadge.InfoText);
 
             drop = new DropCard();
-            drop.SetBounds(Ui.P(24), Ui.P(68), Ui.P(912), Ui.P(92));
+            drop.SetBounds(Ui.P(94), Ui.P(82), ClientSize.Width - Ui.P(112), Ui.P(96));
+            drop.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             drop.PickFile += delegate { PickFile(); };
             ContextMenuStrip dropMenu = new ContextMenuStrip();
             dropMenu.ShowImageMargin = false;
@@ -186,74 +210,77 @@ namespace FlaminGif
             drop.ContextMenuStrip = dropMenu;
             Controls.Add(drop);
 
-            Card settings = new Card();
-            settings.SetBounds(Ui.P(24), Ui.P(172), Ui.P(560), Ui.P(376));
-            Controls.Add(settings);
+            settingsCard = new Card();
+            settingsCard.SetBounds(Ui.P(94), Ui.P(196), Ui.P(570), ClientSize.Height - Ui.P(214));
+            settingsCard.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
+            Controls.Add(settingsCard);
 
-            settings.Controls.Add(Lbl("Настройки", Ui.H2, Ui.Text, 18, 12, 300, 26));
+            settingsCard.Controls.Add(Lbl(Loc.T("Параметры конвертации"), Ui.H2, Ui.Text, 20, 18, 360, 28));
+            settingsSubtitle = Lbl(Loc.T("Настройте фрагмент, размер и качество"), Ui.Tiny, Ui.Faint, 22, 46, 420, 18);
+            settingsCard.Controls.Add(settingsSubtitle);
 
-            startLabel = Lbl("Начало, с", Ui.Tiny, Ui.Muted, 18, 54, 96, 18);
-            settings.Controls.Add(startLabel);
-            durationLabel = Lbl("Длительность, с", Ui.Tiny, Ui.Muted, 124, 54, 96, 18);
-            settings.Controls.Add(durationLabel);
-            widthLabel = Lbl("Ширина, px", Ui.Tiny, Ui.Muted, 230, 54, 100, 18);
-            settings.Controls.Add(widthLabel);
-            fpsLabel = Lbl("Кадры/с", Ui.Tiny, Ui.Muted, 336, 54, 96, 18);
-            settings.Controls.Add(fpsLabel);
-            limitLabel = Lbl("Лимит, МБ", Ui.Tiny, Ui.Muted, 442, 54, 96, 18);
-            settings.Controls.Add(limitLabel);
+            startLabel = Lbl(Loc.T("НАЧАЛО · СЕК"), Ui.Tiny, Ui.Muted, 20, 68, 220, 16);
+            settingsCard.Controls.Add(startLabel);
+            durationLabel = Lbl(Loc.T("ДЛИТЕЛЬНОСТЬ · СЕК"), Ui.Tiny, Ui.Muted, 270, 68, 240, 16);
+            settingsCard.Controls.Add(durationLabel);
+            widthLabel = Lbl(Loc.T("ШИРИНА · PX"), Ui.Tiny, Ui.Muted, 20, 128, 150, 16);
+            settingsCard.Controls.Add(widthLabel);
+            fpsLabel = Lbl(Loc.T("КАДРЫ В СЕКУНДУ"), Ui.Tiny, Ui.Muted, 190, 128, 160, 16);
+            settingsCard.Controls.Add(fpsLabel);
+            limitLabel = Lbl(Loc.T("ЛИМИТ · МБ"), Ui.Tiny, Ui.Muted, 370, 128, 140, 16);
+            settingsCard.Controls.Add(limitLabel);
 
-            imageNote = Lbl("Для картинки время и кадры\nне нужны: получится GIF\nиз одного кадра.",
-                Ui.Small, Ui.Muted, 18, 52, 252, 52);
+            imageNote = Lbl(Loc.T("Для изображения временной отрезок и частота кадров не применяются."),
+                Ui.Small, Ui.Muted, 20, 68, 500, 42);
             imageNote.Visible = false;
-            settings.Controls.Add(imageNote);
+            settingsCard.Controls.Add(imageNote);
 
             startInput = new FlatInput();
-            startInput.SetBounds(Ui.P(18), Ui.P(72), Ui.P(96), Ui.P(34));
+            startInput.SetBounds(Ui.P(20), Ui.P(86), Ui.P(230), Ui.P(34));
             startInput.Value = "0";
-            settings.Controls.Add(startInput);
+            settingsCard.Controls.Add(startInput);
 
             durationInput = new FlatInput();
-            durationInput.SetBounds(Ui.P(124), Ui.P(72), Ui.P(96), Ui.P(34));
+            durationInput.SetBounds(Ui.P(270), Ui.P(86), Ui.P(240), Ui.P(34));
             durationInput.Placeholder = "весь клип";
-            settings.Controls.Add(durationInput);
+            settingsCard.Controls.Add(durationInput);
 
             widthInput = new FlatInput();
-            widthInput.SetBounds(Ui.P(230), Ui.P(72), Ui.P(96), Ui.P(34));
+            widthInput.SetBounds(Ui.P(20), Ui.P(146), Ui.P(150), Ui.P(34));
             widthInput.Value = "480";
-            settings.Controls.Add(widthInput);
+            settingsCard.Controls.Add(widthInput);
 
             fpsInput = new FlatInput();
-            fpsInput.SetBounds(Ui.P(336), Ui.P(72), Ui.P(96), Ui.P(34));
+            fpsInput.SetBounds(Ui.P(190), Ui.P(146), Ui.P(160), Ui.P(34));
             fpsInput.Value = "30";
-            settings.Controls.Add(fpsInput);
+            settingsCard.Controls.Add(fpsInput);
             headerTip.SetToolTip(widthInput, Loc.T("0 — оригинальная ширина"));
             headerTip.SetToolTip(fpsInput, Loc.T("От 1 до 60 кадров в секунду"));
 
             limitInput = new FlatInput();
-            limitInput.SetBounds(Ui.P(442), Ui.P(72), Ui.P(96), Ui.P(34));
+            limitInput.SetBounds(Ui.P(370), Ui.P(146), Ui.P(140), Ui.P(34));
             limitInput.Placeholder = "без лимита";
-            settings.Controls.Add(limitInput);
+            settingsCard.Controls.Add(limitInput);
 
-            settings.Controls.Add(Lbl("Сглаживание переходов", Ui.Small, Ui.Muted, 18, 126, 300, 18));
+            settingsCard.Controls.Add(Lbl(Loc.T("ПАЛИТРА И СГЛАЖИВАНИЕ"), Ui.Tiny, Ui.Muted, 20, 194, 300, 16));
 
             ditherBayer = new PillButton();
             ditherBayer.Text = "Байер — компактнее";
             ditherBayer.Font = Ui.Small;
-            ditherBayer.SetBounds(Ui.P(18), Ui.P(146), Ui.P(169), Ui.P(34));
-            settings.Controls.Add(ditherBayer);
+            ditherBayer.SetBounds(Ui.P(20), Ui.P(214), Ui.P(155), Ui.P(34));
+            settingsCard.Controls.Add(ditherBayer);
 
             ditherSierra = new PillButton();
             ditherSierra.Text = "Sierra — плавнее";
             ditherSierra.Font = Ui.Small;
-            ditherSierra.SetBounds(Ui.P(195), Ui.P(146), Ui.P(169), Ui.P(34));
-            settings.Controls.Add(ditherSierra);
+            ditherSierra.SetBounds(Ui.P(185), Ui.P(214), Ui.P(155), Ui.P(34));
+            settingsCard.Controls.Add(ditherSierra);
 
             ditherNone = new PillButton();
             ditherNone.Text = "Без сглаживания";
             ditherNone.Font = Ui.Small;
-            ditherNone.SetBounds(Ui.P(372), Ui.P(146), Ui.P(170), Ui.P(34));
-            settings.Controls.Add(ditherNone);
+            ditherNone.SetBounds(Ui.P(350), Ui.P(214), Ui.P(160), Ui.P(34));
+            settingsCard.Controls.Add(ditherNone);
 
             ditherBayer.Click += delegate { SetDither(0); };
             ditherSierra.Click += delegate { SetDither(1); };
@@ -261,74 +288,80 @@ namespace FlaminGif
             SetDither(1);
 
             loopToggle = new ToggleRow();
-            loopToggle.SetBounds(Ui.P(18), Ui.P(208), Ui.P(524), Ui.P(38));
+            loopToggle.SetBounds(Ui.P(20), Ui.P(264), Ui.P(520), Ui.P(38));
             loopToggle.Title = "Бесконечный цикл";
             loopToggle.Subtitle = "GIF будет повторяться без остановки";
             loopToggle.Checked = true;
-            settings.Controls.Add(loopToggle);
+            settingsCard.Controls.Add(loopToggle);
 
             fastToggle = new ToggleRow();
-            fastToggle.SetBounds(Ui.P(18), Ui.P(246), Ui.P(524), Ui.P(38));
+            fastToggle.SetBounds(Ui.P(20), Ui.P(310), Ui.P(520), Ui.P(38));
             fastToggle.Title = "Быстрый режим";
             fastToggle.Subtitle = "Один проход вместо двух: быстрее, но палитра чуть беднее";
-            settings.Controls.Add(fastToggle);
+            settingsCard.Controls.Add(fastToggle);
 
             convertButton = new PillButton();
             convertButton.Accent = true;
             convertButton.Text = "Сделать GIF";
             convertButton.Font = Ui.Bold;
-            convertButton.SetBounds(Ui.P(18), Ui.P(304), Ui.P(254), Ui.P(44));
+            convertButton.SetBounds(Ui.P(20), Ui.P(370), Ui.P(250), Ui.P(42));
             convertButton.Click += delegate { StartConversion(); };
-            settings.Controls.Add(convertButton);
+            settingsCard.Controls.Add(convertButton);
 
             cancelButton = new PillButton();
             cancelButton.Ghost = true;
             cancelButton.Text = "Отменить";
-            cancelButton.SetBounds(Ui.P(288), Ui.P(304), Ui.P(254), Ui.P(44));
+            cancelButton.SetBounds(Ui.P(280), Ui.P(370), Ui.P(250), Ui.P(42));
             cancelButton.Visible = false;
             cancelButton.Click += delegate { CancelConversion(); };
-            settings.Controls.Add(cancelButton);
+            settingsCard.Controls.Add(cancelButton);
 
-            Card resultCard = new Card();
-            resultCard.SetBounds(Ui.P(600), Ui.P(172), Ui.P(336), Ui.P(376));
+            resultCard = new Card();
+            resultCard.SetBounds(Ui.P(700), Ui.P(196), ClientSize.Width - Ui.P(724), ClientSize.Height - Ui.P(214));
+            resultCard.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             Controls.Add(resultCard);
 
-            resultCard.Controls.Add(Lbl("Результат", Ui.H2, Ui.Text, 18, 12, 300, 26));
+            resultCard.Controls.Add(Lbl(Loc.T("Предпросмотр"), Ui.H2, Ui.Text, 20, 18, 300, 28));
+            resultCard.Controls.Add(Lbl(Loc.T("Результат конвертации"), Ui.Tiny, Ui.Faint, 22, 46, 300, 18));
 
             emptyState = new EmptyState();
-            emptyState.SetBounds(Ui.P(0), Ui.P(40), Ui.P(336), Ui.P(336));
+            emptyState.SetBounds(Ui.P(0), Ui.P(68), resultCard.Width, resultCard.Height - Ui.P(68));
+            emptyState.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             resultCard.Controls.Add(emptyState);
 
             progressView = new Panel();
             progressView.BackColor = Color.Transparent;
-            progressView.SetBounds(Ui.P(0), Ui.P(40), Ui.P(336), Ui.P(336));
+            progressView.SetBounds(Ui.P(0), Ui.P(68), resultCard.Width, resultCard.Height - Ui.P(68));
+            progressView.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             progressView.Visible = false;
             resultCard.Controls.Add(progressView);
 
-            percentLabel = Lbl("0%", new Font("Segoe UI", 30f, FontStyle.Bold), Ui.Accent,
-                18, 102, 300, 60, ContentAlignment.MiddleCenter);
+            percentLabel = Lbl("0%", new Font("Segoe UI", 36f, FontStyle.Bold), Ui.Accent,
+                18, 120, 300, 68, ContentAlignment.MiddleCenter);
             progressView.Controls.Add(percentLabel);
 
-            stageLabel = Lbl("Готовимся…", Ui.Base, Ui.Muted, 18, 166, 300, 22,
+            stageLabel = Lbl("Готовимся…", Ui.Base, Ui.Muted, 18, 194, 300, 26,
                 ContentAlignment.MiddleCenter);
             progressView.Controls.Add(stageLabel);
 
             progressBar = new SlimBar();
-            progressBar.SetBounds(Ui.P(18), Ui.P(200), Ui.P(300), Ui.P(8));
+            progressBar.SetBounds(Ui.P(24), Ui.P(238), Ui.P(300), Ui.P(10));
             progressView.Controls.Add(progressBar);
 
-            progressSub = Lbl("", Ui.Tiny, Ui.Faint, 18, 216, 300, 20,
+            progressSub = Lbl("", Ui.Tiny, Ui.Faint, 18, 258, 300, 24,
                 ContentAlignment.MiddleCenter);
             progressView.Controls.Add(progressSub);
 
             resultView = new Panel();
             resultView.BackColor = Color.Transparent;
-            resultView.SetBounds(Ui.P(0), Ui.P(40), Ui.P(336), Ui.P(336));
+            resultView.SetBounds(Ui.P(0), Ui.P(68), resultCard.Width, resultCard.Height - Ui.P(68));
+            resultView.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             resultView.Visible = false;
             resultCard.Controls.Add(resultView);
 
             previewHost = new Panel();
-            previewHost.SetBounds(Ui.P(18), Ui.P(8), Ui.P(300), Ui.P(228));
+            previewHost.SetBounds(Ui.P(20), Ui.P(12), resultCard.Width - Ui.P(40), Ui.P(290));
+            previewHost.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             previewHost.BackColor = Ui.Card;
             previewHost.Tag = "surface";
             previewHost.Paint += delegate(object s, PaintEventArgs e)
@@ -340,39 +373,95 @@ namespace FlaminGif
             resultView.Controls.Add(previewHost);
 
             preview = new PictureBox();
-            preview.SetBounds(Ui.P(6), Ui.P(6), Ui.P(288), Ui.P(216));
+            preview.SetBounds(Ui.P(6), Ui.P(6), previewHost.Width - Ui.P(12), previewHost.Height - Ui.P(12));
+            preview.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             preview.SizeMode = PictureBoxSizeMode.Zoom;
             preview.BackColor = Ui.Card;
             preview.Tag = "surface";
             previewHost.Controls.Add(preview);
 
-            resultMeta = Lbl("", Ui.Small, Ui.Muted, 18, 244, 300, 20,
+            resultMeta = Lbl("", Ui.Small, Ui.Muted, 18, 312, resultCard.Width - Ui.P(36), Ui.P(24),
                 ContentAlignment.MiddleCenter);
+            resultMeta.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             resultView.Controls.Add(resultMeta);
 
             saveButton = new PillButton();
             saveButton.Accent = true;
             saveButton.Text = "Сохранить";
             saveButton.Font = Ui.Bold;
-            saveButton.SetBounds(Ui.P(18), Ui.P(272), Ui.P(94), Ui.P(42));
+            saveButton.SetBounds(Ui.P(20), Ui.P(354), Ui.P(112), Ui.P(44));
+            saveButton.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             saveButton.Click += delegate { SaveResult(); };
             resultView.Controls.Add(saveButton);
 
             copyButton = new PillButton();
             copyButton.Ghost = true;
             copyButton.Text = "Копировать";
-            copyButton.SetBounds(Ui.P(117), Ui.P(272), Ui.P(100), Ui.P(42));
+            copyButton.SetBounds(Ui.P(140), Ui.P(354), Ui.P(112), Ui.P(44));
+            copyButton.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             copyButton.Click += delegate { CopyResult(); };
             resultView.Controls.Add(copyButton);
 
             openButton = new PillButton();
             openButton.Ghost = true;
             openButton.Text = "Открыть";
-            openButton.SetBounds(Ui.P(222), Ui.P(272), Ui.P(96), Ui.P(42));
+            openButton.SetBounds(Ui.P(260), Ui.P(354), Ui.P(112), Ui.P(44));
+            openButton.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             openButton.Click += delegate { OpenResult(); };
             resultView.Controls.Add(openButton);
 
+            headerTip.SetToolTip(infoBadge, infoBadge.InfoText);
+            Resize += delegate { LayoutDashboard(); };
+            LayoutDashboard();
             ResumeLayout(false);
+        }
+
+        private void LayoutDashboard()
+        {
+            if (settingsCard == null || resultCard == null || drop == null) return;
+            int x = Ui.P(94);
+            int gap = Ui.P(18);
+            int right = Ui.P(18);
+            int width = Math.Max(Ui.P(300), ClientSize.Width - x - right);
+            int settingsWidth = (width - gap) * 3 / 5;
+            int resultWidth = width - gap - settingsWidth;
+            int top = Ui.P(196);
+            int height = Math.Max(Ui.P(416), ClientSize.Height - Ui.P(214));
+            settingsCard.SetBounds(x, top, settingsWidth, height);
+            resultCard.SetBounds(x + settingsWidth + gap, top, resultWidth, height);
+            drop.SetBounds(x, Ui.P(82), width, Ui.P(96));
+            int third = Math.Max(Ui.P(115), (settingsWidth - Ui.P(60)) / 3);
+            widthLabel.SetBounds(Ui.P(20), Ui.P(128), third, Ui.P(16));
+            widthInput.SetBounds(Ui.P(20), Ui.P(146), third, Ui.P(34));
+            fpsLabel.SetBounds(Ui.P(30) + third, Ui.P(128), third, Ui.P(16));
+            fpsInput.SetBounds(Ui.P(30) + third, Ui.P(146), third, Ui.P(34));
+            limitLabel.SetBounds(Ui.P(40) + third * 2, Ui.P(128), third, Ui.P(16));
+            limitInput.SetBounds(Ui.P(40) + third * 2, Ui.P(146), third, Ui.P(34));
+            int choice = Math.Max(Ui.P(120), (settingsWidth - Ui.P(60)) / 3);
+            ditherBayer.SetBounds(Ui.P(20), Ui.P(214), choice, Ui.P(34));
+            ditherSierra.SetBounds(Ui.P(30) + choice, Ui.P(214), choice, Ui.P(34));
+            ditherNone.SetBounds(Ui.P(40) + choice * 2, Ui.P(214), choice, Ui.P(34));
+            loopToggle.SetBounds(Ui.P(20), Ui.P(264), settingsWidth - Ui.P(40), Ui.P(38));
+            fastToggle.SetBounds(Ui.P(20), Ui.P(310), settingsWidth - Ui.P(40), Ui.P(38));
+            int half = (settingsWidth - Ui.P(60)) / 2;
+            int convertActionY = Math.Max(Ui.P(360), height - Ui.P(54));
+            convertButton.SetBounds(Ui.P(20), convertActionY, half, Ui.P(42));
+            cancelButton.SetBounds(Ui.P(40) + half, convertActionY, half, Ui.P(42));
+            emptyState.SetBounds(0, Ui.P(68), resultWidth, height - Ui.P(68));
+            progressView.SetBounds(0, Ui.P(68), resultWidth, height - Ui.P(68));
+            resultView.SetBounds(0, Ui.P(68), resultWidth, height - Ui.P(68));
+            previewHost.SetBounds(Ui.P(20), Ui.P(12), Math.Max(Ui.P(180), resultWidth - Ui.P(40)), Math.Max(Ui.P(180), height - Ui.P(190)));
+            preview.SetBounds(Ui.P(6), Ui.P(6), previewHost.Width - Ui.P(12), previewHost.Height - Ui.P(12));
+            resultMeta.SetBounds(Ui.P(18), previewHost.Bottom + Ui.P(8), resultWidth - Ui.P(36), Ui.P(24));
+            int actionY = previewHost.Bottom + Ui.P(38);
+            int actionWidth = Math.Max(Ui.P(76), (resultWidth - Ui.P(56)) / 3);
+            saveButton.SetBounds(Ui.P(20), actionY, actionWidth, Ui.P(44));
+            copyButton.SetBounds(Ui.P(28) + actionWidth, actionY, actionWidth, Ui.P(44));
+            openButton.SetBounds(Ui.P(36) + actionWidth * 2, actionY, actionWidth, Ui.P(44));
+            percentLabel.SetBounds(Ui.P(18), Math.Max(Ui.P(84), height / 2 - Ui.P(110)), resultWidth - Ui.P(36), Ui.P(68));
+            stageLabel.SetBounds(Ui.P(18), percentLabel.Bottom + Ui.P(6), resultWidth - Ui.P(36), Ui.P(26));
+            progressBar.SetBounds(Ui.P(24), stageLabel.Bottom + Ui.P(20), resultWidth - Ui.P(48), Ui.P(10));
+            progressSub.SetBounds(Ui.P(18), progressBar.Bottom + Ui.P(10), resultWidth - Ui.P(36), Ui.P(24));
         }
 
         private void ShowDownloadMenu()
@@ -548,22 +637,6 @@ namespace FlaminGif
                     Color.FromArgb(100, Ui.Accent));
                 Ui.DrawWave(g, Width - Ui.P(110), Ui.P(120), Ui.P(70), Ui.P(8),
                     Color.FromArgb(110, Ui.Accent));
-            }
-            else if (Ui.Backrooms)
-            {
-                Ui.DrawWallpaper(g, ClientRectangle,
-                    Color.FromArgb(70, Ui.Accent), Math.Max(10, Ui.P(18)));
-                Ui.DrawFluorescent(g,
-                    new RectangleF(Width - Ui.P(104), Ui.P(26), Ui.P(76), Math.Max(3, Ui.P(4))),
-                    Color.FromArgb(130, Ui.Accent));
-                Rectangle door = new Rectangle(Width - Ui.P(44), Ui.P(150),
-                    Ui.P(22), Ui.P(54));
-                using (SolidBrush dark = new SolidBrush(Color.FromArgb(80, 8, 7, 4)))
-                {
-                    g.FillRectangle(dark, door);
-                }
-                Ui.StrokeRound(g, door, Ui.P(2),
-                    Color.FromArgb(110, Ui.Accent), Math.Max(1f, Ui.P(1.1)));
             }
 
             int cx = Width / 2;

@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Drawing;
+using System.Drawing.Imaging;
 using System.Globalization;
 using System.IO;
 
@@ -28,7 +29,14 @@ namespace FlaminGif
                 {
                     string path = AppSettings.Get("background.path", "");
                     if (!string.IsNullOrEmpty(path) && File.Exists(path))
-                        ImagePath = path;
+                    {
+                        string still = StillImagePath(path);
+                        ImagePath = still;
+                        if (!string.Equals(still, path, StringComparison.OrdinalIgnoreCase))
+                        {
+                            AppSettings.Set("background.path", still);
+                        }
+                    }
                 }
                 else if (type == "color")
                 {
@@ -93,10 +101,53 @@ namespace FlaminGif
         public static void SetImage(string path)
         {
             if (string.IsNullOrEmpty(path) || !File.Exists(path)) return;
-            ImagePath = path;
+            ImagePath = StillImagePath(path);
             FillColor = null;
             Flush();
             Raise();
+        }
+
+        /// <summary>
+        /// GIF-фон превращаем в обычный PNG (первый кадр). Так он ведёт себя
+        /// как картинка: без кривой анимации и без лагов при перемещении окна.
+        /// </summary>
+        private static string StillImagePath(string path)
+        {
+            if (string.IsNullOrEmpty(path) ||
+                !string.Equals(Path.GetExtension(path), ".gif",
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                return path;
+            }
+            try
+            {
+                byte[] bytes = File.ReadAllBytes(path);
+                using (MemoryStream stream = new MemoryStream(bytes))
+                using (Image image = Image.FromStream(stream))
+                {
+                    if (image.FrameDimensionsList.Length > 0)
+                    {
+                        FrameDimension dimension =
+                            new FrameDimension(image.FrameDimensionsList[0]);
+                        image.SelectActiveFrame(dimension, 0);
+                    }
+                    using (Bitmap still = new Bitmap(image.Width, image.Height))
+                    {
+                        using (Graphics graphics = Graphics.FromImage(still))
+                        {
+                            graphics.DrawImage(image, 0, 0, image.Width, image.Height);
+                        }
+                        Directory.CreateDirectory(AppSettings.Folder);
+                        string png = Path.Combine(AppSettings.Folder, "background-still.png");
+                        still.Save(png, ImageFormat.Png);
+                        return png;
+                    }
+                }
+            }
+            catch
+            {
+                return path;
+            }
         }
 
         public static void Clear()

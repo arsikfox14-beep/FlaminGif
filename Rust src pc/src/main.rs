@@ -565,9 +565,6 @@ impl App {
                 glow(self.palette.accent, 34, rect.right() - 120.0, rect.top() - 40.0, 600.0);
                 glow(Color32::from_rgb(160, 80, 255), 28, rect.left() + 60.0, rect.top() - 40.0, 500.0);
             }
-            ThemeKind::FlaminGif => {
-                glow(self.palette.accent, 28, rect.center().x, rect.top() - 80.0, 700.0);
-            }
             ThemeKind::Gamesense => {
                 glow(self.palette.accent, 18, rect.right() - 120.0, rect.top() - 40.0, 520.0);
             }

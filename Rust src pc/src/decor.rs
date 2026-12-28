@@ -143,17 +143,6 @@ fn hsv(h: f32, s: f32, v: f32) -> (u8, u8, u8) {
     ((r * 255.0) as u8, (g * 255.0) as u8, (b * 255.0) as u8)
 }
 
-pub fn wallpaper(painter: &egui::Painter, rect: Rect, color: Color32, spacing: f32) {
-    let mut x = rect.left();
-    while x < rect.right() {
-        painter.line_segment(
-            [Pos2::new(x, rect.top()), Pos2::new(x, rect.bottom())],
-            Stroke::new(1.0_f32, a(color, 20)),
-        );
-        x += spacing.max(3.0);
-    }
-}
-
 pub fn snowflake(
     painter: &egui::Painter,
     center: Pos2,
@@ -307,30 +296,6 @@ pub fn wave(
         points,
         Stroke::new(1.6_f32, color),
     ));
-}
-
-pub fn fluorescent(painter: &egui::Painter, bar: Rect, color: Color32) {
-    let r = (bar.height() * 1.8).max(2.0);
-    painter.rect_filled(bar.expand(r), 0.0, a(color, 26));
-    painter.rect_filled(bar.expand(r * 0.45), 0.0, a(color, 58));
-    painter.rect_filled(bar, 0.0, color);
-    let cap = (bar.height() * 0.55).max(1.5);
-    painter.rect_filled(
-        Rect::from_min_size(
-            Pos2::new(bar.left() - cap, bar.top()),
-            Vec2::new(cap, bar.height()),
-        ),
-        0.0,
-        Color32::from_rgba_unmultiplied(40, 36, 20, 190),
-    );
-    painter.rect_filled(
-        Rect::from_min_size(
-            Pos2::new(bar.right(), bar.top()),
-            Vec2::new(cap, bar.height()),
-        ),
-        0.0,
-        Color32::from_rgba_unmultiplied(40, 36, 20, 190),
-    );
 }
 
 pub fn palm(
@@ -521,27 +486,6 @@ pub fn draw_header(painter: &egui::Painter, area: Rect, theme: ThemeKind, p: &Pa
                 a(p.accent, 135),
             );
         }
-        ThemeKind::FlaminGif => {
-            wallpaper(
-                painter,
-                Rect::from_min_size(Pos2::new(x(372.0), area.top()), Vec2::new(300.0, area.height().min(66.0))),
-                a(p.accent, 190),
-                14.0,
-            );
-            fluorescent(
-                painter,
-                Rect::from_min_size(Pos2::new(x(390.0), y(16.0)), Vec2::new(94.0, 5.0)),
-                a(p.accent, 210),
-            );
-            fluorescent(
-                painter,
-                Rect::from_min_size(Pos2::new(x(506.0), y(44.0)), Vec2::new(64.0, 4.0)),
-                a(p.accent, 150),
-            );
-            let door = Rect::from_min_size(Pos2::new(x(600.0), y(8.0)), Vec2::new(30.0, 54.0));
-            painter.rect_filled(door, 2.0, Color32::from_rgba_unmultiplied(8, 7, 4, 120));
-            painter.rect_stroke(door, 2.0, Stroke::new(1.2_f32, a(p.accent, 160)));
-        }
         _ => {}
     }
 }
@@ -602,17 +546,6 @@ pub fn draw_card(painter: &egui::Painter, card: Rect, theme: ThemeKind, p: &Pale
             wave(painter, Pos2::new(x(right - 150.0), y(h * 0.84)), 52.0, 7.0, a(p.accent, 135));
             wave(painter, Pos2::new(x(right - 78.0), y(h - 8.0)), 64.0, 6.0, a(p.accent, 110));
         }
-        ThemeKind::FlaminGif => {
-            wallpaper(painter, card, a(p.accent, 80), 16.0);
-            fluorescent(
-                painter,
-                Rect::from_min_size(Pos2::new(x(w - 150.0), y(12.0)), Vec2::new(104.0, 5.0)),
-                a(p.accent, 150),
-            );
-            let door = Rect::from_min_size(Pos2::new(x(w - 54.0), y(40.0)), Vec2::new(26.0, h - 50.0));
-            painter.rect_filled(door, 2.0, Color32::from_rgba_unmultiplied(8, 7, 4, 72));
-            painter.rect_stroke(door, 2.0, Stroke::new(1.1_f32, a(p.accent, 120)));
-        }
         ThemeKind::Gta6 => {
             palm(painter, x(w * 0.52), y(h * 0.99), h * 0.94, Color32::from_rgba_unmultiplied(18, 6, 28, 140), -0.10);
             palm(painter, x(w * 0.63), y(h * 0.99), h * 0.74, Color32::from_rgba_unmultiplied(18, 6, 28, 112), 0.12);
@@ -669,11 +602,6 @@ pub fn draw_logo(painter: &egui::Painter, rect: Rect, theme: ThemeKind, p: &Pale
             Color32::from_rgb(255, 224, 140),
         ),
         ThemeKind::Summer => sun(painter, center, r.width() * 0.21, Color32::from_rgb(255, 248, 238)),
-        ThemeKind::FlaminGif => {
-            let fixture = Rect::from_center_size(center, Vec2::new(r.width() * 0.64, r.height() * 0.18));
-            painter.rect_filled(fixture.expand(2.0), 2.0, Color32::from_rgba_unmultiplied(30, 26, 12, 220));
-            painter.rect_filled(fixture, 1.0, Color32::from_rgb(255, 249, 210));
-        }
         _ => {
             // Как в Windows-версии: крупный треугольник, смещённый вправо.
             let w = r.width();
@@ -721,11 +649,6 @@ pub fn swatch_colors(kind: ThemeKind, p: &Palette) -> Vec<Color32> {
             Color32::from_rgb(122, 107, 255),
             Color32::from_rgb(255, 90, 209),
             Color32::from_rgb(255, 207, 90),
-        ],
-        ThemeKind::FlaminGif => vec![
-            Color32::from_rgb(70, 60, 22),
-            Color32::from_rgb(198, 167, 54),
-            Color32::from_rgb(255, 238, 160),
         ],
         ThemeKind::Snow => vec![Color32::from_rgb(40, 90, 150), Color32::from_rgb(126, 200, 255)],
         ThemeKind::Halloween => vec![Color32::from_rgb(90, 50, 150), Color32::from_rgb(255, 140, 66)],

@@ -73,57 +73,67 @@ function New-RoundedPath([System.Drawing.RectangleF]$rect, [float]$radius) {
     return $path
 }
 
-if ($Force -or -not (Test-Path $ico)) {
-    Add-Type -AssemblyName System.Drawing
-    $size = 256
-    $bmp = New-Object System.Drawing.Bitmap($size, $size)
-    $g = [System.Drawing.Graphics]::FromImage($bmp)
-    $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
-    $g.Clear([System.Drawing.Color]::Transparent)
+Add-Type -AssemblyName System.Drawing
+$size = 256
+$bmp = New-Object System.Drawing.Bitmap($size, $size)
+$g = [System.Drawing.Graphics]::FromImage($bmp)
+$g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+$g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+$g.Clear([System.Drawing.Color]::Transparent)
 
-    # Чёрно-белая иконка: белая окантовка, чёрный квадрат, белый треугольник.
-    $outer = New-Object System.Drawing.RectangleF(4, 4, 248, 248)
-    $outerPath = New-RoundedPath $outer 60
-    $g.FillPath([System.Drawing.Brushes]::White, $outerPath)
-
-    $rect = New-Object System.Drawing.RectangleF(16, 16, 224, 224)
-    $path = New-RoundedPath $rect 50
-    $g.FillPath([System.Drawing.Brushes]::Black, $path)
-
-    $points = @(
-        (New-Object System.Drawing.PointF(100, 74)),
-        (New-Object System.Drawing.PointF(100, 182)),
-        (New-Object System.Drawing.PointF(188, 128))
-    )
-    $g.FillPolygon([System.Drawing.Brushes]::White, $points)
-    $g.Dispose()
-
-    $ms = New-Object IO.MemoryStream
-    $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
-    $bmp.Dispose()
-    $png = $ms.ToArray()
-    $ms.Dispose()
-
-    $fs = [IO.File]::Create($ico)
-    $bw = New-Object IO.BinaryWriter($fs)
-    try {
-        $bw.Write([UInt16]0)      # reserved
-        $bw.Write([UInt16]1)      # icon
-        $bw.Write([UInt16]1)      # count
-        $bw.Write([Byte]0)        # width 256
-        $bw.Write([Byte]0)        # height 256
-        $bw.Write([Byte]0)        # palette
-        $bw.Write([Byte]0)        # reserved
-        $bw.Write([UInt16]1)      # planes
-        $bw.Write([UInt16]32)     # bpp
-        $bw.Write([UInt32]$png.Length)
-        $bw.Write([UInt32]22)     # offset
-        $bw.Write($png)
-    } finally {
-        $bw.Close()
-    }
-    Write-Host "Иконка: src\app.ico"
+$tile = New-RoundedPath (New-Object System.Drawing.RectangleF(8, 8, 240, 240)) 58
+$bg = New-Object System.Drawing.Drawing2D.LinearGradientBrush((New-Object System.Drawing.Rectangle(8, 8, 240, 240)), ([System.Drawing.Color]::FromArgb(25, 36, 82)), ([System.Drawing.Color]::FromArgb(105, 43, 107)), 45)
+$blend = New-Object System.Drawing.Drawing2D.ColorBlend(3)
+$blend.Colors = [System.Drawing.Color[]]@([System.Drawing.Color]::FromArgb(25, 36, 82), [System.Drawing.Color]::FromArgb(59, 49, 117), [System.Drawing.Color]::FromArgb(105, 43, 107))
+$blend.Positions = [single[]]@(0, 0.56, 1)
+$bg.InterpolationColors = $blend
+$g.FillPath($bg, $tile)
+$orbit = New-Object System.Drawing.Rectangle(51, 51, 154, 154)
+$arcA = New-Object System.Drawing.Drawing2D.GraphicsPath
+$arcA.AddArc($orbit, 205, 128)
+$arcB = New-Object System.Drawing.Drawing2D.GraphicsPath
+$arcB.AddArc($orbit, 25, 128)
+$penA = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(92, 229, 232), 13)
+$penB = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(255, 116, 190), 13)
+$penA.StartCap = [System.Drawing.Drawing2D.LineCap]::Round; $penA.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
+$penB.StartCap = [System.Drawing.Drawing2D.LineCap]::Round; $penB.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
+$g.DrawPath($penA, $arcA); $g.DrawPath($penB, $arcB)
+$frameRect = New-Object System.Drawing.Rectangle(72, 108, 112, 56)
+$frame = New-RoundedPath $frameRect 10
+$g.FillPath((New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(245, 242, 250))), $frame)
+$cellColors = @([System.Drawing.Color]::FromArgb(53, 201, 202), [System.Drawing.Color]::FromArgb(157, 111, 226), [System.Drawing.Color]::FromArgb(245, 117, 153))
+for ($i = 0; $i -lt 3; $i++) {
+    $cellRect = New-Object System.Drawing.Rectangle((94 + ($i * 24)), 119, 18, 34)
+    $cellPath = New-RoundedPath $cellRect 4
+    $g.FillPath((New-Object System.Drawing.SolidBrush($cellColors[$i])), $cellPath)
+    $cellPath.Dispose()
 }
+$bg.Dispose(); $tile.Dispose(); $frame.Dispose(); $arcA.Dispose(); $arcB.Dispose(); $penA.Dispose(); $penB.Dispose()
+$ms = New-Object IO.MemoryStream
+$bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
+$bmp.Dispose()
+$png = $ms.ToArray()
+$ms.Dispose()
+
+$fs = [IO.File]::Create($ico)
+$bw = New-Object IO.BinaryWriter($fs)
+try {
+    $bw.Write([UInt16]0)
+    $bw.Write([UInt16]1)
+    $bw.Write([UInt16]1)
+    $bw.Write([Byte]0)
+    $bw.Write([Byte]0)
+    $bw.Write([Byte]0)
+    $bw.Write([Byte]0)
+    $bw.Write([UInt16]1)
+    $bw.Write([UInt16]32)
+    $bw.Write([UInt32]$png.Length)
+    $bw.Write([UInt32]22)
+    $bw.Write($png)
+} finally {
+    $bw.Close()
+}
+Write-Host "Иконка: src\app.ico"
 
 # --- Compile -----------------------------------------------------------------
 Write-Host "Компилирую..."
@@ -154,3 +164,60 @@ if ($LASTEXITCODE -ne 0) { throw "Компиляция не удалась (ко
 
 $info = Get-Item $out
 Write-Host ("Готово: {0} ({1:N1} МБ)" -f $info.FullName, ($info.Length / 1MB))
+
+# Keep each release as a portable single-file archive and refresh the Desktop copy.
+$programFile = Join-Path $src "Program.cs"
+$versionMatch = [regex]::Match((Get-Content $programFile -Raw), 'public const string Version = "([^"]+)"')
+if (-not $versionMatch.Success) { throw "Не удалось прочитать версию из $programFile" }
+$version = $versionMatch.Groups[1].Value
+$archive = Join-Path $root ("FlaminGif-{0}.zip" -f $version)
+Compress-Archive -LiteralPath $out -DestinationPath $archive -Force
+Write-Host ("ZIP: {0}" -f $archive)
+
+$workspace = Split-Path -Parent $root
+$workspaceArchive = Join-Path $workspace ("FlaminGif-{0}.zip" -f $version)
+Compress-Archive -LiteralPath $out -DestinationPath $workspaceArchive -Force
+Write-Host ("ZIP: {0}" -f $workspaceArchive)
+
+$desktop = [Environment]::GetFolderPath("Desktop")
+if ([string]::IsNullOrWhiteSpace($desktop)) { throw "Не удалось определить Рабочий стол." }
+$desktopExe = Join-Path $desktop "FlaminGif.exe"
+try {
+    Copy-Item -LiteralPath $out -Destination $desktopExe -Force -ErrorAction Stop
+    Write-Host ("EXE обновлён: {0}" -f $desktopExe)
+} catch {
+    throw "Не удалось обновить EXE на Рабочем столе: $desktopExe"
+}
+$desktopVersionedExe = Join-Path $desktop ("FlaminGif-{0}.exe" -f $version)
+if (Test-Path -LiteralPath $desktopVersionedExe -PathType Leaf) {
+    Remove-Item -LiteralPath $desktopVersionedExe -Force
+}
+$desktopVersionedExe = Join-Path $desktop ("FlaminGif-{0}.exe" -f $version)
+Copy-Item -LiteralPath $out -Destination $desktopVersionedExe -Force
+$desktopShortcut = Join-Path $desktop ("FlaminGif-{0}.lnk" -f $version)
+$shell = New-Object -ComObject WScript.Shell
+$shortcut = $shell.CreateShortcut($desktopShortcut)
+$shortcut.TargetPath = $desktopExe
+$shortcut.WorkingDirectory = $desktop
+$shortcut.IconLocation = "$ico,0"
+$shortcut.Save()
+Write-Host ("Ярлык с новой иконкой: {0}" -f $desktopShortcut)
+$desktopArchive = Join-Path $desktop ("FlaminGif-{0}.zip" -f $version)
+Copy-Item -LiteralPath $archive -Destination $desktopArchive -Force
+Write-Host ("ZIP на Рабочем столе: {0}" -f $desktopArchive)
+
+# Keep only the current numbered release artifacts in the delivery folders.
+$currentVersion = [version]$version
+$releaseRoots = @($desktop, $workspace, $root) | Select-Object -Unique
+foreach ($releaseRoot in $releaseRoots) {
+    if (-not (Test-Path -LiteralPath $releaseRoot -PathType Container)) { continue }
+    $staleFiles = Get-ChildItem -LiteralPath $releaseRoot -File -ErrorAction SilentlyContinue |
+        Where-Object {
+            $_.Name -match '^FlaminGif-(\d+\.\d+)\.(exe|zip)$' -and
+            ([version]$Matches[1] -lt $currentVersion)
+        }
+    foreach ($staleFile in $staleFiles) {
+        Remove-Item -LiteralPath $staleFile.FullName -Force
+        Write-Host ("Удалена старая версия: {0}" -f $staleFile.FullName)
+    }
+}

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Diagnostics;
@@ -102,6 +102,66 @@ namespace FlaminGif
             Graphics g = e.Graphics;
 
             if (Ui.Gamesense) Ui.DrawCarbon(g, ClientRectangle);
+            if (Ui.Summer)
+            {
+                Rectangle sky = ClientRectangle;
+                if (sky.Width > 0 && sky.Height > 0)
+                {
+                    using (LinearGradientBrush beach = new LinearGradientBrush(sky,
+                        Color.FromArgb(44, 49, 88), Color.FromArgb(20, 44, 67), 90f))
+                    {
+                        ColorBlend blend = new ColorBlend(7);
+                        blend.Colors = new Color[]
+                        {
+                            Color.FromArgb(44, 49, 88),
+                            Color.FromArgb(91, 61, 105),
+                            Color.FromArgb(169, 82, 116),
+                            Color.FromArgb(229, 128, 119),
+                            Color.FromArgb(245, 174, 122),
+                            Color.FromArgb(42, 79, 101),
+                            Color.FromArgb(20, 44, 67)
+                        };
+                        blend.Positions = new float[] { 0f, 0.24f, 0.43f, 0.57f, 0.66f, 0.675f, 1f };
+                        beach.InterpolationColors = blend;
+                        g.FillRectangle(beach, sky);
+                    }
+                    float sunX = ClientSize.Width * 0.73f;
+                    float horizonY = ClientSize.Height * 0.675f;
+                    RectangleF glow = new RectangleF(sunX - Ui.P(88), horizonY - Ui.P(88),
+                        Ui.P(176), Ui.P(176));
+                    using (GraphicsPath path = new GraphicsPath())
+                    {
+                        path.AddEllipse(glow);
+                        using (PathGradientBrush halo = new PathGradientBrush(path))
+                        {
+                            halo.CenterColor = Color.FromArgb(70, 255, 177, 123);
+                            halo.SurroundColors = new Color[] { Color.FromArgb(0, 255, 177, 123) };
+                            g.FillPath(halo, path);
+                        }
+                    }
+                    float sunRadius = Ui.P(37);
+                    using (SolidBrush sun = new SolidBrush(Color.FromArgb(232, 255, 195, 137)))
+                    {
+                        g.FillEllipse(sun, sunX - sunRadius, horizonY - sunRadius,
+                            sunRadius * 2f, sunRadius * 2f);
+                    }
+                    using (SolidBrush sea = new SolidBrush(Color.FromArgb(48, 21, 48, 67)))
+                    {
+                        g.FillRectangle(sea, 0, horizonY, ClientSize.Width,
+                            ClientSize.Height - horizonY);
+                    }
+                    Ui.DrawWave(g, ClientSize.Width * 0.48f, horizonY + Ui.P(36),
+                        Ui.P(280), Ui.P(12), Color.FromArgb(83, 255, 183, 143));
+                    Ui.DrawWave(g, ClientSize.Width * 0.59f, horizonY + Ui.P(78),
+                        Ui.P(250), Ui.P(9), Color.FromArgb(60, 170, 199, 205));
+                    Ui.DrawWave(g, ClientSize.Width * 0.43f, ClientSize.Height - Ui.P(28),
+                        Ui.P(310), Ui.P(12), Color.FromArgb(50, 153, 194, 207));
+                }
+            }
+            else if (Ui.Halloween || Ui.Sakura || Ui.NewYear)
+            {
+                DrawSeasonBackdrop(g);
+            }
 
             if (Ui.Gta6)
             {
@@ -166,7 +226,6 @@ namespace FlaminGif
             if (Ui.Holiday) DrawHolidayDecorations(g);
             else if (Ui.Sakura) DrawSakuraDecorations(g);
             else if (Ui.Summer) DrawSummerDecorations(g);
-            else if (Ui.Backrooms) DrawBackroomsDecorations(g);
 
             double alpha = BackgroundSettings.BackgroundOpacity;
             if (backgroundImage != null && alpha > 0.001)
@@ -214,6 +273,184 @@ namespace FlaminGif
                 using (SolidBrush brush = new SolidBrush(color))
                 {
                     g.FillRectangle(brush, ClientRectangle);
+                }
+            }
+        }
+
+        private void DrawSeasonBackdrop(Graphics g)
+        {
+            Rectangle bounds = ClientRectangle;
+            if (bounds.Width <= 0 || bounds.Height <= 0) return;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+
+            if (Ui.Halloween)
+            {
+                using (LinearGradientBrush sky = new LinearGradientBrush(bounds,
+                    Color.FromArgb(24, 21, 39), Color.FromArgb(42, 23, 43), 90f))
+                {
+                    ColorBlend blend = new ColorBlend(4);
+                    blend.Colors = new Color[]
+                    {
+                        Color.FromArgb(21, 20, 38), Color.FromArgb(54, 35, 67),
+                        Color.FromArgb(105, 50, 67), Color.FromArgb(28, 20, 37)
+                    };
+                    blend.Positions = new float[] { 0f, 0.38f, 0.70f, 1f };
+                    sky.InterpolationColors = blend;
+                    g.FillRectangle(sky, bounds);
+                }
+
+                float moonX = Width * 0.79f;
+                float moonY = Height * 0.30f;
+                float moonR = Ui.P(44);
+                RectangleF haloRect = new RectangleF(moonX - Ui.P(100), moonY - Ui.P(100),
+                    Ui.P(200), Ui.P(200));
+                using (GraphicsPath path = new GraphicsPath())
+                {
+                    path.AddEllipse(haloRect);
+                    using (PathGradientBrush halo = new PathGradientBrush(path))
+                    {
+                        halo.CenterColor = Color.FromArgb(48, 255, 160, 83);
+                        halo.SurroundColors = new Color[] { Color.FromArgb(0, 255, 160, 83) };
+                        g.FillPath(halo, path);
+                    }
+                }
+                using (SolidBrush moon = new SolidBrush(Color.FromArgb(224, 255, 197, 133)))
+                    g.FillEllipse(moon, moonX - moonR, moonY - moonR, moonR * 2f, moonR * 2f);
+
+                using (GraphicsPath hill = new GraphicsPath())
+                {
+                    hill.AddLine(0, Height * 0.78f, Width * 0.16f, Height * 0.70f);
+                    hill.AddBezier(Width * 0.16f, Height * 0.70f, Width * 0.34f, Height * 0.84f,
+                        Width * 0.50f, Height * 0.69f, Width * 0.68f, Height * 0.77f);
+                    hill.AddBezier(Width * 0.68f, Height * 0.77f, Width * 0.81f, Height * 0.67f,
+                        Width * 0.90f, Height * 0.82f, Width, Height * 0.73f);
+                    hill.AddLine(Width, Height * 0.73f, Width, Height);
+                    hill.AddLine(Width, Height, 0, Height);
+                    hill.CloseFigure();
+                    using (SolidBrush ground = new SolidBrush(Color.FromArgb(100, 17, 15, 29)))
+                        g.FillPath(ground, hill);
+                }
+
+                float houseX = Width * 0.77f;
+                float houseY = Height * 0.64f;
+                float houseW = Ui.P(76);
+                float houseH = Ui.P(94);
+                PointF[] roof = new PointF[]
+                {
+                    new PointF(houseX - Ui.P(12), houseY + Ui.P(25)),
+                    new PointF(houseX + houseW * 0.5f, houseY - Ui.P(18)),
+                    new PointF(houseX + houseW + Ui.P(12), houseY + Ui.P(25))
+                };
+                using (SolidBrush silhouette = new SolidBrush(Color.FromArgb(155, 17, 14, 26)))
+                {
+                    g.FillPolygon(silhouette, roof);
+                    g.FillRectangle(silhouette, houseX, houseY + Ui.P(20), houseW, houseH);
+                }
+                using (SolidBrush window = new SolidBrush(Color.FromArgb(160, 255, 150, 68)))
+                {
+                    g.FillRectangle(window, houseX + Ui.P(15), houseY + Ui.P(42), Ui.P(12), Ui.P(18));
+                    g.FillRectangle(window, houseX + Ui.P(49), houseY + Ui.P(42), Ui.P(12), Ui.P(18));
+                }
+            }
+            else if (Ui.Sakura)
+            {
+                using (LinearGradientBrush dawn = new LinearGradientBrush(bounds,
+                    Color.FromArgb(31, 24, 48), Color.FromArgb(44, 27, 45), 90f))
+                {
+                    ColorBlend blend = new ColorBlend(5);
+                    blend.Colors = new Color[]
+                    {
+                        Color.FromArgb(28, 25, 48), Color.FromArgb(48, 30, 56),
+                        Color.FromArgb(81, 39, 61), Color.FromArgb(48, 28, 49),
+                        Color.FromArgb(25, 25, 45)
+                    };
+                    blend.Positions = new float[] { 0f, 0.34f, 0.58f, 0.80f, 1f };
+                    dawn.InterpolationColors = blend;
+                    g.FillRectangle(dawn, bounds);
+                }
+
+                float sunX = Width * 0.75f;
+                float sunY = Height * 0.33f;
+                float sunR = Ui.P(62);
+                using (SolidBrush glow = new SolidBrush(Color.FromArgb(24, 237, 110, 157)))
+                    g.FillEllipse(glow, sunX - Ui.P(100), sunY - Ui.P(100), Ui.P(200), Ui.P(200));
+                using (SolidBrush sun = new SolidBrush(Color.FromArgb(68, 255, 190, 207)))
+                    g.FillEllipse(sun, sunX - sunR, sunY - sunR, sunR * 2f, sunR * 2f);
+
+                using (Pen branch = new Pen(Color.FromArgb(55, 102, 69, 92), Math.Max(2f, Ui.P(3))))
+                {
+                    branch.StartCap = LineCap.Round;
+                    branch.EndCap = LineCap.Round;
+                    branch.LineJoin = LineJoin.Round;
+                    g.DrawBezier(branch, new PointF(Width + Ui.P(12), Ui.P(36)),
+                        new PointF(Width * 0.87f, Height * 0.16f),
+                        new PointF(Width * 0.94f, Height * 0.31f),
+                        new PointF(Width * 0.71f, Height * 0.40f));
+                    g.DrawBezier(branch, new PointF(Width * 0.89f, Height * 0.22f),
+                        new PointF(Width * 0.76f, Height * 0.14f),
+                        new PointF(Width * 0.66f, Height * 0.18f),
+                        new PointF(Width * 0.59f, Height * 0.11f));
+                }
+                Ui.DrawBlossom(g, Width * 0.79f, Height * 0.19f, Ui.P(19),
+                    Color.FromArgb(105, Ui.Accent), Color.FromArgb(155, 255, 219, 153));
+                Ui.DrawBlossom(g, Width * 0.65f, Height * 0.30f, Ui.P(13),
+                    Color.FromArgb(82, Ui.Accent), Color.FromArgb(120, 255, 219, 153));
+                Ui.DrawPetal(g, Width * 0.58f, Height * 0.46f, Ui.P(10),
+                    Color.FromArgb(95, Ui.Accent), 38f);
+                Ui.DrawPetal(g, Width * 0.87f, Height * 0.52f, Ui.P(8),
+                    Color.FromArgb(78, Ui.Accent), -24f);
+            }
+            else if (Ui.NewYear)
+            {
+                using (LinearGradientBrush night = new LinearGradientBrush(bounds,
+                    Color.FromArgb(7, 17, 40), Color.FromArgb(16, 43, 69), 90f))
+                {
+                    ColorBlend blend = new ColorBlend(4);
+                    blend.Colors = new Color[]
+                    {
+                        Color.FromArgb(7, 17, 40), Color.FromArgb(16, 34, 68),
+                        Color.FromArgb(22, 57, 82), Color.FromArgb(8, 25, 48)
+                    };
+                    blend.Positions = new float[] { 0f, 0.40f, 0.72f, 1f };
+                    night.InterpolationColors = blend;
+                    g.FillRectangle(night, bounds);
+                }
+
+                RectangleF auroraBounds = new RectangleF(Width * 0.25f, Height * 0.03f,
+                    Width * 0.86f, Height * 0.52f);
+                using (GraphicsPath auroraPath = new GraphicsPath())
+                {
+                    auroraPath.AddEllipse(auroraBounds);
+                    using (PathGradientBrush aurora = new PathGradientBrush(auroraPath))
+                    {
+                        aurora.CenterColor = Color.FromArgb(47, 60, 220, 199);
+                        aurora.SurroundColors = new Color[] { Color.FromArgb(0, 60, 220, 199) };
+                        g.FillPath(aurora, auroraPath);
+                    }
+                }
+                Ui.DrawWave(g, Width * 0.40f, Height * 0.27f, Width * 0.46f,
+                    Ui.P(28), Color.FromArgb(60, 103, 226, 218));
+
+                using (GraphicsPath snowbank = new GraphicsPath())
+                {
+                    snowbank.AddLine(0, Height * 0.84f, Width * 0.18f, Height * 0.75f);
+                    snowbank.AddBezier(Width * 0.18f, Height * 0.75f, Width * 0.36f, Height * 0.87f,
+                        Width * 0.54f, Height * 0.72f, Width * 0.71f, Height * 0.82f);
+                    snowbank.AddBezier(Width * 0.71f, Height * 0.82f, Width * 0.82f, Height * 0.76f,
+                        Width * 0.91f, Height * 0.84f, Width, Height * 0.77f);
+                    snowbank.AddLine(Width, Height * 0.77f, Width, Height);
+                    snowbank.AddLine(Width, Height, 0, Height);
+                    snowbank.CloseFigure();
+                    using (SolidBrush snow = new SolidBrush(Color.FromArgb(34, 167, 220, 244)))
+                        g.FillPath(snow, snowbank);
+                }
+                for (int i = 0; i < 15; i++)
+                {
+                    float x = (float)((i * 97 + 31) % Math.Max(1, Width));
+                    float y = (float)((i * 67 + 22) % Math.Max(1, Height));
+                    float r = Ui.P(i % 3 == 0 ? 3 : 2);
+                    using (SolidBrush flake = new SolidBrush(Color.FromArgb(95, 220, 243, 255)))
+                        g.FillEllipse(flake, x, y, r * 2f, r * 2f);
                 }
             }
         }
@@ -391,31 +628,6 @@ namespace FlaminGif
                 Color.FromArgb(160, Ui.Accent));
             Ui.DrawWave(g, Ui.P(650), Ui.P(24), Ui.P(34), Ui.P(7),
                 Color.FromArgb(135, Ui.Accent));
-        }
-
-        /// <summary>Backrooms: лампы дневного света и полосы обоев в шапке.</summary>
-        private void DrawBackroomsDecorations(Graphics g)
-        {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-
-            Rectangle wall = new Rectangle(Ui.P(372), 0, Ui.P(300), Ui.P(66));
-            Ui.DrawWallpaper(g, wall, Color.FromArgb(190, Ui.Accent), Math.Max(8, Ui.P(14)));
-
-            Ui.DrawFluorescent(g,
-                new RectangleF(Ui.P(390), Ui.P(16), Ui.P(94), Math.Max(3, Ui.P(5))),
-                Color.FromArgb(210, Ui.Accent));
-            Ui.DrawFluorescent(g,
-                new RectangleF(Ui.P(506), Ui.P(44), Ui.P(64), Math.Max(2, Ui.P(4))),
-                Color.FromArgb(150, Ui.Accent));
-
-            // Тёмный дверной проём — типичная деталь лиминального пространства.
-            Rectangle door = new Rectangle(Ui.P(600), Ui.P(8), Ui.P(30), Ui.P(54));
-            using (SolidBrush dark = new SolidBrush(Color.FromArgb(120, 8, 7, 4)))
-            {
-                g.FillRectangle(dark, door);
-            }
-            Ui.StrokeRound(g, door, Ui.P(2),
-                Color.FromArgb(160, Ui.Accent), Math.Max(1f, Ui.P(1.2)));
         }
 
         /* --------------------------------------------------------------- Тема */
@@ -800,7 +1012,7 @@ namespace FlaminGif
             Point anchor = infoBadge.PointToScreen(new Point(infoBadge.Width, 0));
             Rectangle area = Screen.FromControl(infoBadge).WorkingArea;
             int x = Math.Max(area.Left + 8,
-                Math.Min(anchor.X - popup.Width, area.Right - popup.Width - 8));
+                Math.Min(anchor.X + 8, area.Right - popup.Width - 8));
             int y = Math.Max(area.Top + 8, anchor.Y - popup.Height - 8);
             popup.Location = new Point(x, y);
             popup.FormClosed += delegate
@@ -860,10 +1072,6 @@ namespace FlaminGif
                 durationLabel.Visible = true;
                 fpsLabel.Visible = true;
                 imageNote.Visible = false;
-                widthLabel.SetBounds(Ui.P(230), Ui.P(54), Ui.P(100), Ui.P(18));
-                widthInput.SetBounds(Ui.P(230), Ui.P(72), Ui.P(96), Ui.P(34));
-                limitLabel.SetBounds(Ui.P(442), Ui.P(54), Ui.P(96), Ui.P(18));
-                limitInput.SetBounds(Ui.P(442), Ui.P(72), Ui.P(96), Ui.P(34));
                 durationInput.Placeholder = "0 — весь клип";
                 drop.FileMeta = "Не удалось прочитать файл";
                 drop.Invalidate();
@@ -888,23 +1096,6 @@ namespace FlaminGif
             durationLabel.Visible = !image;
             fpsLabel.Visible = !image;
             imageNote.Visible = image;
-            if (image)
-            {
-                // Для картинки поля начала/длительности/кадров скрыты, а слева
-                // появляется подсказка. Ширина и лимит встают компактной парой
-                // по центру свободного места справа от подсказки.
-                widthLabel.SetBounds(Ui.P(285), Ui.P(54), Ui.P(100), Ui.P(18));
-                widthInput.SetBounds(Ui.P(285), Ui.P(72), Ui.P(96), Ui.P(34));
-                limitLabel.SetBounds(Ui.P(391), Ui.P(54), Ui.P(96), Ui.P(18));
-                limitInput.SetBounds(Ui.P(391), Ui.P(72), Ui.P(96), Ui.P(34));
-            }
-            else
-            {
-                widthLabel.SetBounds(Ui.P(230), Ui.P(54), Ui.P(100), Ui.P(18));
-                widthInput.SetBounds(Ui.P(230), Ui.P(72), Ui.P(96), Ui.P(34));
-                limitLabel.SetBounds(Ui.P(442), Ui.P(54), Ui.P(96), Ui.P(18));
-                limitInput.SetBounds(Ui.P(442), Ui.P(72), Ui.P(96), Ui.P(34));
-            }
             startInput.Value = image ? "" : "0";
             durationInput.Placeholder = image ? "не используется" : "0 — весь клип";
             durationInput.Value = image ? "" : InputNumber(Math.Min(8.0, info.Duration > 0 ? info.Duration : 8.0));

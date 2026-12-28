@@ -8,7 +8,7 @@ namespace FlaminGif
     /// <summary>
     /// Простая локализация: словарь русских строк и авто-перевод текста
     /// элементов управления. Язык хранится в settings.txt и применяется
-    /// после перезапуска.
+    /// сразу во всех открытых окнах.
     /// </summary>
     internal static class Loc
     {
@@ -18,6 +18,32 @@ namespace FlaminGif
         private static readonly Dictionary<string, string> Map =
             new Dictionary<string, string>(StringComparer.Ordinal)
             {
+                { "РАБОЧАЯ ОБЛАСТЬ", "WORKSPACE" },
+                { "ИНСТРУМЕНТЫ", "TOOLS" },
+                { "Конвертер", "Converter" },
+                { "Мини-игры", "Mini games" },
+                { "Скачать медиа", "Download media" },
+                { "Создать GIF", "Create GIF" },
+                { "Локальная конвертация видео и изображений", "Convert videos and images locally" },
+                { "ГОТОВ К РАБОТЕ", "READY" },
+                { "Параметры конвертации", "Conversion settings" },
+                { "Настройте фрагмент, размер и качество", "Set the clip, dimensions, and quality" },
+                { "НАЧАЛО · СЕК", "START · SEC" },
+                { "ДЛИТЕЛЬНОСТЬ · СЕК", "DURATION · SEC" },
+                { "ШИРИНА · PX", "WIDTH · PX" },
+                { "КАДРЫ В СЕКУНДУ", "FRAMES PER SECOND" },
+                { "ЛИМИТ · МБ", "SIZE LIMIT · MB" },
+                { "Для изображения временной отрезок и частота кадров не применяются.", "Clip timing and frame rate do not apply to images." },
+                { "ПАЛИТРА И СГЛАЖИВАНИЕ", "PALETTE AND DITHERING" },
+                { "Предпросмотр", "Preview" },
+                { "Результат конвертации", "Conversion result" },
+                { "ЧИТАЕМ ФАЙЛ", "READING FILE" },
+                { "ФАЙЛ НЕ ПРОЧИТАН", "FILE COULD NOT BE READ" },
+                { "ГОТОВ К КОНВЕРТАЦИИ", "READY TO CONVERT" },
+                { "СОЗДАЁМ GIF", "CREATING GIF" },
+                { "GIF ГОТОВ", "GIF READY" },
+                { "НУЖНО ВНИМАНИЕ", "ATTENTION NEEDED" },
+                { "ОТМЕНЕНО", "CANCELLED" },
                 { "   ·   доступно: ", "   ·   available: " },
                 { "   ·   пробел — заново", "   ·   space — restart" },
                 { "   ·   рекорд ", "   ·   best " },
@@ -340,22 +366,30 @@ namespace FlaminGif
 
         public static string T(string text)
         {
-            if (!IsEnglish || string.IsNullOrEmpty(text)) return text;
+            if (string.IsNullOrEmpty(text)) return text;
             string translated;
-            if (Map.TryGetValue(text, out translated)) return translated;
+            if (IsEnglish)
+            {
+                if (Map.TryGetValue(text, out translated)) return translated;
+                for (int i = 0; i < Prefixes.Length; i++)
+                    if (text.StartsWith(Prefixes[i].Key, StringComparison.Ordinal))
+                        return Prefixes[i].Value + text.Substring(Prefixes[i].Key.Length);
+                for (int i = 0; i < Suffixes.Length; i++)
+                    if (text.EndsWith(Suffixes[i].Key, StringComparison.Ordinal))
+                        return text.Substring(0, text.Length - Suffixes[i].Key.Length) + Suffixes[i].Value;
+                return text;
+            }
+            foreach (KeyValuePair<string, string> pair in Map)
+                if (string.Equals(pair.Value, text, StringComparison.Ordinal)) return pair.Key;
             for (int i = 0; i < Prefixes.Length; i++)
             {
-                if (text.StartsWith(Prefixes[i].Key, StringComparison.Ordinal))
-                {
-                    return Prefixes[i].Value + text.Substring(Prefixes[i].Key.Length);
-                }
+                if (text.StartsWith(Prefixes[i].Value, StringComparison.Ordinal))
+                    return Prefixes[i].Key + text.Substring(Prefixes[i].Value.Length);
             }
             for (int i = 0; i < Suffixes.Length; i++)
             {
-                if (text.EndsWith(Suffixes[i].Key, StringComparison.Ordinal))
-                {
-                    return text.Substring(0, text.Length - Suffixes[i].Key.Length) + Suffixes[i].Value;
-                }
+                if (text.EndsWith(Suffixes[i].Value, StringComparison.Ordinal))
+                    return text.Substring(0, text.Length - Suffixes[i].Value.Length) + Suffixes[i].Key;
             }
             return text;
         }
@@ -369,7 +403,6 @@ namespace FlaminGif
             watcher.Interval = 400;
             watcher.Tick += delegate
             {
-                if (!IsEnglish) return;
                 TranslateAll();
             };
             watcher.Start();

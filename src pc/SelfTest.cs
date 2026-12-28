@@ -256,15 +256,14 @@ namespace FlaminGif
                 Ui.SetTheme("sakura");
                 Check("theme sakura",
                     Ui.Dark && Ui.Sakura && Ui.ThemeName == "sakura" &&
-                    Ui.Accent == Color.FromArgb(238, 138, 163) && !Ui.Holiday);
+                    Ui.Accent == Color.FromArgb(235, 119, 165) && !Ui.Holiday);
                 Ui.SetTheme("summer");
                 Check("theme summer",
                     Ui.Dark && Ui.Summer && Ui.ThemeName == "summer" &&
-                    Ui.Accent == Color.FromArgb(255, 154, 74) && !Ui.Holiday);
+                    Ui.Accent == Color.FromArgb(255, 145, 103) && !Ui.Holiday);
                 Ui.SetTheme("flamingif");
-                Check("theme flamingif",
-                    Ui.Dark && Ui.Backrooms && Ui.ThemeName == "flamingif" &&
-                    Ui.Accent == Color.FromArgb(232, 201, 83) && !Ui.Holiday);
+                Check("theme flamingif removed",
+                    Ui.Dark && Ui.ThemeName == "dark");
 
                 Check("theme seasonal sakura",
                     Ui.SeasonalTheme(new DateTime(2026, 3, 1)) == ThemeKind.Sakura &&
@@ -319,7 +318,7 @@ namespace FlaminGif
                     !Updater.IsNewer("3.7", "4.0"));
 
                 bool gridVisible = true;
-                string[] gridThemes = new string[] { "light", "dark", "newyear", "halloween", "gta6", "flamingif" };
+                string[] gridThemes = new string[] { "light", "dark", "newyear", "halloween", "gta6" };
                 for (int i = 0; i < gridThemes.Length; i++)
                 {
                     Ui.SetTheme(gridThemes[i]);
@@ -598,14 +597,16 @@ namespace FlaminGif
                             settings != null && settings.Kind == IconKind.Settings);
                         Check("ui header order",
                             game != null && editor != null && gifTools != null && download != null &&
-                            editor.Left > game.Left && gifTools.Left > editor.Left &&
-                            download.Left > gifTools.Left);
+                            game.Left == Ui.P(14) && editor.Left == Ui.P(14) &&
+                            gifTools.Left == Ui.P(14) && download.Left == Ui.P(14) &&
+                            editor.Top > game.Top && gifTools.Top > editor.Top &&
+                            download.Top > gifTools.Top);
                         Check("ui header buttons compact",
                             game != null && editor != null && gifTools != null &&
                             download != null && settings != null &&
-                            game.Width <= Ui.P(34) && editor.Width <= Ui.P(34) &&
-                            gifTools.Width <= Ui.P(34) &&
-                            download.Width <= Ui.P(34) && settings.Width <= Ui.P(34));
+                            game.Width <= Ui.P(40) && editor.Width <= Ui.P(40) &&
+                            gifTools.Width <= Ui.P(40) &&
+                            download.Width <= Ui.P(40) && settings.Width <= Ui.P(40));
 
                         IconButton discord = GetField(form, "discordButton") as IconButton;
                         IconButton donate = GetField(form, "donateButton") as IconButton;
@@ -635,7 +636,7 @@ namespace FlaminGif
                         IconButton bell = GetField(form, "bellButton") as IconButton;
                         Check("ui announcements bell",
                             bell != null && bell.Kind == IconKind.Bell &&
-                            bell.Left == Ui.P(652) && bell.Visible);
+                            bell.Left == Ui.P(14) && bell.Width <= Ui.P(40) && bell.Visible);
 
                         List<Announcement> parsedAnnouncements = Announcements.Parse(
                             "{\"announcements\":[{\"id\":\"a1\",\"date\":\"2026-12-14\"," +
@@ -736,8 +737,12 @@ namespace FlaminGif
                         if (creditsForm != null) creditsForm.Close();
                         Check("ui social buttons in header",
                             discord != null && donate != null && settings != null &&
-                            discord.Left > settings.Left && donate.Left > discord.Left &&
-                            donate.Right <= form.ClientSize.Width - Ui.P(16));
+                            bell != null &&
+                            discord.Left == Ui.P(14) && donate.Left == Ui.P(14) &&
+                            settings.Left == Ui.P(14) && bell.Left == Ui.P(14) &&
+                            donate.Top > discord.Top && settings.Top > donate.Top &&
+                            bell.Top > settings.Top &&
+                            bell.Bottom <= form.ClientSize.Height - Ui.P(16));
 
                         Invoke(form, "FinishSuccess", fast);
                         Application.DoEvents();

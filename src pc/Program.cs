@@ -4,16 +4,16 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyTitle("FlaminGif")]
 [assembly: System.Reflection.AssemblyDescription("FlaminGif — видео и картинки в GIF, скачивание TikTok, YouTube и музыки")]
 [assembly: System.Reflection.AssemblyProduct("FlaminGif")]
-[assembly: System.Reflection.AssemblyVersion("5.6.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("5.6.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("5.6")]
+[assembly: System.Reflection.AssemblyVersion("6.0.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("6.0.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("6.0")]
 
 namespace FlaminGif
 {
     internal static class Program
     {
         public const string AppName = "FlaminGif";
-        public const string Version = "5.6";
+        public const string Version = "6.0";
 
         /// <summary>Самопроверка: окна не должны лезть в сеть за обновлениями.</summary>
         public static bool SelfTestMode;

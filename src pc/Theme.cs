@@ -15,8 +15,7 @@ namespace FlaminGif
         Gta6,
         Gamesense,
         Sakura,
-        Summer,
-        Backrooms
+        Summer
     }
 
     internal static class Ui
@@ -65,12 +64,6 @@ namespace FlaminGif
             get { return Theme == ThemeKind.Summer; }
         }
 
-        /// <summary>Тема FlaminGif в духе Backrooms: тёмная, жёлтый свет.</summary>
-        public static bool Backrooms
-        {
-            get { return Theme == ThemeKind.Backrooms; }
-        }
-
         public static string ThemeName
         {
             get
@@ -83,7 +76,6 @@ namespace FlaminGif
                 if (Theme == ThemeKind.Gamesense) return "gamesense";
                 if (Theme == ThemeKind.Sakura) return "sakura";
                 if (Theme == ThemeKind.Summer) return "summer";
-                if (Theme == ThemeKind.Backrooms) return "flamingif";
                 return "dark";
             }
         }
@@ -243,8 +235,6 @@ namespace FlaminGif
                 kind = ThemeKind.Sakura;
             else if (value == "summer" || value == "leto" || value == "лето")
                 kind = ThemeKind.Summer;
-            else if (value == "flamingif" || value == "backrooms" || value == "backroom")
-                kind = ThemeKind.Backrooms;
             SetTheme(kind);
         }
 
@@ -384,43 +374,45 @@ namespace FlaminGif
             }
             else if (kind == ThemeKind.NewYear)
             {
-                Bg = Color.FromArgb(9, 21, 38);
-                Card = Color.FromArgb(16, 34, 56);
-                Border = Color.FromArgb(31, 57, 86);
-                BorderStrong = Color.FromArgb(60, 96, 133);
+                // Морозная ночь с чистым голубым светом и полярным сиянием.
+                Bg = Color.FromArgb(9, 18, 38);
+                Card = Color.FromArgb(17, 31, 56);
+                Border = Color.FromArgb(34, 55, 87);
+                BorderStrong = Color.FromArgb(63, 96, 139);
                 Text = Color.FromArgb(240, 247, 255);
-                Muted = Color.FromArgb(157, 181, 206);
-                Faint = Color.FromArgb(109, 134, 161);
-                Accent = Color.FromArgb(126, 200, 255);
-                AccentDark = Color.FromArgb(90, 175, 240);
-                AccentInk = Color.FromArgb(126, 200, 255);
-                AccentSoft = Color.FromArgb(24, 50, 78);
-                AccentLine = Color.FromArgb(49, 86, 122);
-                AccentWash = Color.FromArgb(15, 34, 55);
-                Track = Color.FromArgb(23, 45, 70);
-                Good = Color.FromArgb(104, 226, 168);
-                Bad = Color.FromArgb(255, 120, 120);
-                OnAccent = Color.FromArgb(7, 19, 33);
+                Muted = Color.FromArgb(163, 190, 218);
+                Faint = Color.FromArgb(112, 145, 178);
+                Accent = Color.FromArgb(112, 211, 255);
+                AccentDark = Color.FromArgb(68, 166, 218);
+                AccentInk = Color.FromArgb(150, 227, 255);
+                AccentSoft = Color.FromArgb(25, 50, 79);
+                AccentLine = Color.FromArgb(48, 91, 128);
+                AccentWash = Color.FromArgb(16, 32, 57);
+                Track = Color.FromArgb(25, 44, 71);
+                Good = Color.FromArgb(109, 224, 179);
+                Bad = Color.FromArgb(255, 126, 139);
+                OnAccent = Color.FromArgb(7, 22, 38);
             }
             else if (kind == ThemeKind.Halloween)
             {
-                Bg = Color.FromArgb(18, 12, 24);
-                Card = Color.FromArgb(29, 19, 38);
-                Border = Color.FromArgb(54, 38, 68);
-                BorderStrong = Color.FromArgb(86, 62, 104);
-                Text = Color.FromArgb(246, 238, 255);
-                Muted = Color.FromArgb(180, 160, 198);
-                Faint = Color.FromArgb(126, 107, 144);
-                Accent = Color.FromArgb(255, 140, 66);
-                AccentDark = Color.FromArgb(232, 110, 38);
-                AccentInk = Color.FromArgb(255, 140, 66);
-                AccentSoft = Color.FromArgb(45, 29, 55);
-                AccentLine = Color.FromArgb(80, 54, 94);
-                AccentWash = Color.FromArgb(34, 22, 44);
-                Track = Color.FromArgb(41, 28, 52);
-                Good = Color.FromArgb(118, 224, 160);
-                Bad = Color.FromArgb(255, 92, 92);
-                OnAccent = Color.FromArgb(26, 14, 8);
+                // Чернильная ночь, янтарные фонари и кислотный мшистый контраст.
+                Bg = Color.FromArgb(17, 13, 25);
+                Card = Color.FromArgb(31, 23, 42);
+                Border = Color.FromArgb(59, 43, 69);
+                BorderStrong = Color.FromArgb(91, 63, 91);
+                Text = Color.FromArgb(249, 241, 231);
+                Muted = Color.FromArgb(185, 168, 184);
+                Faint = Color.FromArgb(133, 116, 139);
+                Accent = Color.FromArgb(255, 151, 59);
+                AccentDark = Color.FromArgb(221, 110, 39);
+                AccentInk = Color.FromArgb(255, 180, 94);
+                AccentSoft = Color.FromArgb(52, 35, 51);
+                AccentLine = Color.FromArgb(94, 60, 69);
+                AccentWash = Color.FromArgb(37, 27, 43);
+                Track = Color.FromArgb(44, 33, 49);
+                Good = Color.FromArgb(168, 210, 105);
+                Bad = Color.FromArgb(255, 103, 91);
+                OnAccent = Color.FromArgb(32, 20, 25);
             }
             else if (kind == ThemeKind.Gta6)
             {
@@ -464,66 +456,45 @@ namespace FlaminGif
             }
             else if (kind == ThemeKind.Sakura)
             {
-                // Тёмная сливовая база с мягким розовым акцентом — глазам спокойнее.
-                Bg = Color.FromArgb(26, 17, 21);
-                Card = Color.FromArgb(39, 26, 32);
-                Border = Color.FromArgb(63, 43, 51);
-                BorderStrong = Color.FromArgb(96, 67, 77);
-                Text = Color.FromArgb(250, 238, 242);
-                Muted = Color.FromArgb(205, 178, 187);
-                Faint = Color.FromArgb(156, 128, 137);
-                Accent = Color.FromArgb(238, 138, 163);
-                AccentDark = Color.FromArgb(212, 109, 137);
-                AccentInk = Color.FromArgb(245, 168, 189);
-                AccentSoft = Color.FromArgb(55, 33, 42);
-                AccentLine = Color.FromArgb(92, 54, 68);
-                AccentWash = Color.FromArgb(38, 24, 30);
-                Track = Color.FromArgb(47, 33, 39);
+                // Сакура в сумерках: тёмная слива, приглушённый розовый свет.
+                Bg = Color.FromArgb(30, 20, 31);
+                Card = Color.FromArgb(45, 29, 43);
+                Border = Color.FromArgb(72, 47, 67);
+                BorderStrong = Color.FromArgb(109, 66, 94);
+                Text = Color.FromArgb(250, 237, 243);
+                Muted = Color.FromArgb(204, 172, 193);
+                Faint = Color.FromArgb(151, 119, 143);
+                Accent = Color.FromArgb(235, 119, 165);
+                AccentDark = Color.FromArgb(198, 83, 133);
+                AccentInk = Color.FromArgb(248, 157, 192);
+                AccentSoft = Color.FromArgb(62, 37, 58);
+                AccentLine = Color.FromArgb(104, 59, 86);
+                AccentWash = Color.FromArgb(39, 27, 40);
+                Track = Color.FromArgb(52, 37, 52);
                 Good = Color.FromArgb(120, 210, 160);
                 Bad = Color.FromArgb(255, 120, 130);
-                OnAccent = Color.FromArgb(35, 20, 26);
+                OnAccent = Color.FromArgb(39, 22, 33);
             }
             else if (kind == ThemeKind.Summer)
             {
-                // Тёплый вечерний закат: тёмная охра и оранжевый акцент.
-                Bg = Color.FromArgb(28, 19, 15);
-                Card = Color.FromArgb(41, 29, 22);
-                Border = Color.FromArgb(66, 47, 36);
-                BorderStrong = Color.FromArgb(100, 72, 54);
-                Text = Color.FromArgb(252, 241, 230);
-                Muted = Color.FromArgb(206, 182, 160);
-                Faint = Color.FromArgb(156, 132, 110);
-                Accent = Color.FromArgb(255, 154, 74);
-                AccentDark = Color.FromArgb(226, 124, 48);
-                AccentInk = Color.FromArgb(255, 178, 112);
-                AccentSoft = Color.FromArgb(58, 39, 28);
-                AccentLine = Color.FromArgb(98, 64, 44);
-                AccentWash = Color.FromArgb(39, 27, 21);
-                Track = Color.FromArgb(50, 37, 28);
-                Good = Color.FromArgb(126, 208, 150);
-                Bad = Color.FromArgb(255, 120, 110);
-                OnAccent = Color.FromArgb(35, 20, 10);
-            }
-            else if (kind == ThemeKind.Backrooms)
-            {
-                // Backrooms: тёмный оливковый сумрак и мертвенно-жёлтый свет ламп.
-                Bg = Color.FromArgb(19, 17, 9);
-                Card = Color.FromArgb(31, 27, 14);
-                Border = Color.FromArgb(55, 48, 25);
-                BorderStrong = Color.FromArgb(88, 76, 38);
-                Text = Color.FromArgb(244, 237, 203);
-                Muted = Color.FromArgb(198, 184, 143);
-                Faint = Color.FromArgb(146, 133, 97);
-                Accent = Color.FromArgb(232, 201, 83);
-                AccentDark = Color.FromArgb(198, 167, 54);
-                AccentInk = Color.FromArgb(245, 217, 112);
-                AccentSoft = Color.FromArgb(51, 44, 20);
-                AccentLine = Color.FromArgb(88, 74, 34);
-                AccentWash = Color.FromArgb(33, 28, 14);
-                Track = Color.FromArgb(43, 37, 19);
-                Good = Color.FromArgb(150, 200, 120);
-                Bad = Color.FromArgb(232, 110, 94);
-                OnAccent = Color.FromArgb(28, 24, 9);
+                // Тёплый закат над морем: сливово-синяя ночь и коралловый свет.
+                Bg = Color.FromArgb(31, 31, 55);
+                Card = Color.FromArgb(43, 38, 57);
+                Border = Color.FromArgb(75, 58, 76);
+                BorderStrong = Color.FromArgb(113, 77, 89);
+                Text = Color.FromArgb(255, 242, 229);
+                Muted = Color.FromArgb(211, 183, 177);
+                Faint = Color.FromArgb(159, 134, 145);
+                Accent = Color.FromArgb(255, 145, 103);
+                AccentDark = Color.FromArgb(224, 105, 86);
+                AccentInk = Color.FromArgb(255, 174, 127);
+                AccentSoft = Color.FromArgb(65, 43, 62);
+                AccentLine = Color.FromArgb(120, 71, 83);
+                AccentWash = Color.FromArgb(48, 39, 59);
+                Track = Color.FromArgb(58, 47, 65);
+                Good = Color.FromArgb(119, 211, 161);
+                Bad = Color.FromArgb(255, 119, 112);
+                OnAccent = Color.FromArgb(43, 28, 38);
             }
             else
             {
@@ -576,6 +547,8 @@ namespace FlaminGif
             if (color.ToArgb() == Accent.ToArgb()) return "accent";
             if (color.ToArgb() == AccentInk.ToArgb()) return "accent";
             if (color.ToArgb() == AccentDark.ToArgb()) return "accent";
+            if (color.ToArgb() == Good.ToArgb()) return "good";
+            if (color.ToArgb() == Bad.ToArgb()) return "bad";
             return "text";
         }
 
@@ -584,6 +557,8 @@ namespace FlaminGif
             if (role == "muted") return Muted;
             if (role == "faint") return Faint;
             if (role == "accent") return Accent;
+            if (role == "good") return Good;
+            if (role == "bad") return Bad;
             return Text;
         }
 
@@ -858,6 +833,91 @@ namespace FlaminGif
             }
         }
 
+        public static void DrawFlaminGifMark(Graphics g, Rectangle bounds)
+        {
+            if (bounds.Width < 4 || bounds.Height < 4) return;
+            using (GraphicsPath tile = Round(bounds, Math.Max(2, bounds.Width / 4)))
+            using (LinearGradientBrush bg = new LinearGradientBrush(bounds,
+                Color.FromArgb(26, 34, 78), Color.FromArgb(89, 39, 101), 45f))
+            {
+                ColorBlend blend = new ColorBlend(3);
+                blend.Colors = new Color[]
+                {
+                    Color.FromArgb(25, 36, 82),
+                    Color.FromArgb(59, 49, 117),
+                    Color.FromArgb(105, 43, 107)
+                };
+                blend.Positions = new float[] { 0f, 0.56f, 1f };
+                bg.InterpolationColors = blend;
+                g.FillPath(bg, tile);
+
+                float s = Math.Min(bounds.Width, bounds.Height);
+                float ox = bounds.X;
+                float oy = bounds.Y;
+                RectangleF orbitRect = new RectangleF(ox + s * 0.20f, oy + s * 0.20f,
+                    s * 0.60f, s * 0.60f);
+                using (GraphicsPath orbitA = new GraphicsPath())
+                using (GraphicsPath orbitB = new GraphicsPath())
+                using (Pen aqua = new Pen(Color.FromArgb(92, 229, 232), Math.Max(1.5f, s * 0.052f)))
+                using (Pen pink = new Pen(Color.FromArgb(255, 116, 190), Math.Max(1.5f, s * 0.052f)))
+                {
+                    aqua.StartCap = LineCap.Round; aqua.EndCap = LineCap.Round;
+                    pink.StartCap = LineCap.Round; pink.EndCap = LineCap.Round;
+                    orbitA.AddArc(orbitRect, 205f, 128f);
+                    orbitB.AddArc(orbitRect, 25f, 128f);
+                    g.DrawPath(aqua, orbitA);
+                    g.DrawPath(pink, orbitB);
+                }
+
+                PointF[] arrowA = new PointF[]
+                {
+                    new PointF(ox + s * 0.78f, oy + s * 0.28f),
+                    new PointF(ox + s * 0.70f, oy + s * 0.28f),
+                    new PointF(ox + s * 0.75f, oy + s * 0.35f)
+                };
+                PointF[] arrowB = new PointF[]
+                {
+                    new PointF(ox + s * 0.22f, oy + s * 0.72f),
+                    new PointF(ox + s * 0.30f, oy + s * 0.72f),
+                    new PointF(ox + s * 0.25f, oy + s * 0.65f)
+                };
+                using (SolidBrush a = new SolidBrush(Color.FromArgb(92, 229, 232)))
+                using (SolidBrush b = new SolidBrush(Color.FromArgb(255, 116, 190)))
+                {
+                    g.FillPolygon(a, arrowA);
+                    g.FillPolygon(b, arrowB);
+                }
+
+                RectangleF strip = new RectangleF(ox + s * 0.28f, oy + s * 0.39f,
+                    s * 0.44f, s * 0.22f);
+                using (GraphicsPath frame = Round(Rectangle.Round(strip), Math.Max(1, (int)(s * 0.04f))))
+                using (SolidBrush face = new SolidBrush(Color.FromArgb(245, 242, 250)))
+                using (Pen outline = new Pen(Color.FromArgb(36, 29, 66), Math.Max(1f, s * 0.012f)))
+                {
+                    g.FillPath(face, frame);
+                    g.DrawPath(outline, frame);
+                }
+                float gap = s * 0.025f;
+                float cellW = s * 0.105f;
+                float cellH = s * 0.13f;
+                float cellY = oy + s * 0.435f;
+                Color[] cells = new Color[]
+                {
+                    Color.FromArgb(53, 201, 202),
+                    Color.FromArgb(157, 111, 226),
+                    Color.FromArgb(245, 117, 153)
+                };
+                for (int i = 0; i < cells.Length; i++)
+                {
+                    Rectangle cell = new Rectangle((int)(ox + s * 0.37f + i * (cellW + gap)),
+                        (int)cellY, (int)cellW, (int)cellH);
+                    using (GraphicsPath tileCell = Round(cell, Math.Max(1, (int)(s * 0.018f))))
+                    using (SolidBrush brush = new SolidBrush(cells[i]))
+                        g.FillPath(brush, tileCell);
+                }
+            }
+        }
+
         /// <summary>Небольшая волна: дуга для летних украшений.</summary>
         public static void DrawWave(Graphics g, float x, float y, float width,
             float height, Color color)
@@ -875,47 +935,7 @@ namespace FlaminGif
             }
         }
 
-        /// <summary>Лампа дневного света с мягким ореолом для Backrooms.</summary>
-        public static void DrawFluorescent(Graphics g, RectangleF bar, Color color)
-        {
-            float r = Math.Max(2f, bar.Height * 1.8f);
-            using (SolidBrush glow = new SolidBrush(Color.FromArgb(26, color)))
-            {
-                g.FillRectangle(glow, bar.X - r, bar.Y - r,
-                    bar.Width + r * 2f, bar.Height + r * 2f);
-            }
-            using (SolidBrush glow = new SolidBrush(Color.FromArgb(58, color)))
-            {
-                g.FillRectangle(glow, bar.X - r * 0.45f, bar.Y - r * 0.45f,
-                    bar.Width + r * 0.9f, bar.Height + r * 0.9f);
-            }
-            using (SolidBrush core = new SolidBrush(color))
-            {
-                g.FillRectangle(core, bar);
-            }
-            using (SolidBrush cap = new SolidBrush(Color.FromArgb(190, 40, 36, 20)))
-            {
-                float w = Math.Max(1.5f, bar.Height * 0.55f);
-                g.FillRectangle(cap, bar.X - w, bar.Y, w, bar.Height);
-                g.FillRectangle(cap, bar.Right, bar.Y, w, bar.Height);
-            }
-        }
-
-        /// <summary>Вертикальные полосы обоев — лёгкая текстура Backrooms.</summary>
-        public static void DrawWallpaper(Graphics g, Rectangle bounds,
-            Color color, int spacing)
-        {
-            if (spacing < 3) spacing = 3;
-            using (Pen pen = new Pen(Color.FromArgb(20, color), 1f))
-            {
-                for (int x = bounds.Left; x < bounds.Right; x += spacing)
-                {
-                    g.DrawLine(pen, x, bounds.Top, x, bounds.Bottom);
-                }
-            }
-        }
-
-        /// <summary>Силуэт пальмы для темы GTA 6: ствол и широкие листья.</summary>
+        /// <summary>Небольшая волна: дуга для летних украшений.</summary>
         public static void DrawPalm(Graphics g, float x, float baseY, float height,
             Color color, float lean)
         {
@@ -1172,6 +1192,27 @@ namespace FlaminGif
                 e.Graphics.FillRectangle(brush, ClientRectangle);
             }
             if (Ui.Gamesense) Ui.DrawCarbon(e.Graphics, ClientRectangle);
+            if (Ui.Summer)
+            {
+                Ui.DrawWave(e.Graphics, Width * 0.62f, Height - Ui.P(20),
+                    Ui.P(78), Ui.P(7), Color.FromArgb(42, Ui.Accent));
+                Ui.DrawWave(e.Graphics, Width * 0.74f, Height - Ui.P(12),
+                    Ui.P(62), Ui.P(5), Color.FromArgb(30, Ui.Accent));
+            }
+            if (Ui.NewYear)
+            {
+                Ui.DrawSnowflake(e.Graphics, Width * 0.72f, Ui.P(28), Ui.P(12),
+                    Color.FromArgb(30, Ui.Accent), Math.Max(1f, Ui.P(1.2)));
+                Ui.DrawSnowflake(e.Graphics, Width * 0.86f, Height - Ui.P(24), Ui.P(10),
+                    Color.FromArgb(26, Ui.Accent), Math.Max(1f, Ui.P(1.2)));
+            }
+            if (Ui.Sakura)
+            {
+                Ui.DrawPetal(e.Graphics, Width * 0.70f, Height - Ui.P(15), Ui.P(9),
+                    Color.FromArgb(30, Ui.Accent), 22f);
+                Ui.DrawPetal(e.Graphics, Width * 0.83f, Height - Ui.P(24), Ui.P(7),
+                    Color.FromArgb(24, Ui.Accent), -38f);
+            }
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -1615,22 +1656,6 @@ namespace FlaminGif
                 Ui.DrawWave(g, right - Ui.P(78), Height - Ui.P(8),
                     Ui.P(64), Ui.P(6), Color.FromArgb(110, Ui.Accent));
             }
-            else if (Ui.Backrooms)
-            {
-                Ui.DrawWallpaper(g, new Rectangle(0, 0, Width, Height),
-                    Color.FromArgb(80, Ui.Accent), Math.Max(8, Ui.P(16)));
-                Ui.DrawFluorescent(g,
-                    new RectangleF(Width - Ui.P(150), Ui.P(12), Ui.P(104), Math.Max(3, Ui.P(5))),
-                    Color.FromArgb(150, Ui.Accent));
-                Rectangle door = new Rectangle(Width - Ui.P(54), Ui.P(40),
-                    Ui.P(26), Height - Ui.P(50));
-                using (SolidBrush dark = new SolidBrush(Color.FromArgb(72, 8, 7, 4)))
-                {
-                    g.FillRectangle(dark, door);
-                }
-                Ui.StrokeRound(g, door, Ui.P(2),
-                    Color.FromArgb(120, Ui.Accent), Math.Max(1f, Ui.P(1.1)));
-            }
 
             int iconSize = Ui.P(42);
             int iconX = Ui.P(20);
@@ -1701,85 +1726,7 @@ namespace FlaminGif
         {
             Graphics g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            Rectangle r = new Rectangle(0, 0, Width - 1, Height - 1);
-            if (Ui.Gta6)
-            {
-                using (GraphicsPath path = Ui.Round(r, Ui.P(10)))
-                using (LinearGradientBrush brush = Ui.GtaGradient(r, 45f))
-                {
-                    g.FillPath(brush, path);
-                }
-            }
-            else
-            {
-                Color badge = Ui.Halloween ? Ui.AccentWash : Ui.Accent;
-                using (GraphicsPath path = Ui.Round(r, Ui.P(10)))
-                using (SolidBrush brush = new SolidBrush(badge))
-                {
-                    g.FillPath(brush, path);
-                }
-            }
-
-            if (Ui.NewYear)
-            {
-                Ui.DrawSnowflake(g, Width / 2f, Height / 2f,
-                    Math.Min(Width, Height) * 0.33f, Ui.OnAccent, Math.Max(1.6f, Ui.P(1.6)));
-                return;
-            }
-
-            if (Ui.Halloween)
-            {
-                Rectangle pumpkin = new Rectangle(
-                    (int)(Width * 0.18f), (int)(Height * 0.30f),
-                    (int)(Width * 0.64f), (int)(Height * 0.52f));
-                Ui.DrawPumpkin(g, pumpkin, Ui.Accent, Ui.AccentWash);
-                return;
-            }
-
-            if (Ui.Sakura)
-            {
-                Ui.DrawBlossom(g, Width / 2f, Height / 2f,
-                    Math.Min(Width, Height) * 0.34f,
-                    Color.FromArgb(255, 250, 252), Color.FromArgb(255, 224, 140));
-                return;
-            }
-
-            if (Ui.Summer)
-            {
-                Ui.DrawSun(g, Width / 2f, Height / 2f,
-                    Math.Min(Width, Height) * 0.21f, Color.FromArgb(255, 248, 238));
-                return;
-            }
-
-            if (Ui.Backrooms)
-            {
-                // Лампа дневного света на жёлтом фоне.
-                Rectangle fixture = new Rectangle(
-                    (int)(Width * 0.17f), (int)(Height * 0.44f),
-                    (int)(Width * 0.66f), (int)(Height * 0.13f));
-                Ui.FillRound(g, fixture, Math.Max(1, Ui.P(2)),
-                    Color.FromArgb(220, 30, 26, 12));
-                Rectangle tube = new Rectangle(
-                    fixture.X + Ui.P(3), fixture.Y + Math.Max(1, Ui.P(1)),
-                    fixture.Width - Ui.P(6), Math.Max(1, fixture.Height / 2));
-                using (SolidBrush light = new SolidBrush(
-                    Color.FromArgb(255, 255, 249, 210)))
-                {
-                    g.FillRectangle(light, tube);
-                }
-                return;
-            }
-
-            PointF[] triangle = new PointF[]
-            {
-                new PointF(Width * 0.40f, Height * 0.29f),
-                new PointF(Width * 0.40f, Height * 0.71f),
-                new PointF(Width * 0.72f, Height * 0.50f)
-            };
-            using (SolidBrush ink = new SolidBrush(Ui.Gta6 ? Color.White : Ui.OnAccent))
-            {
-                g.FillPolygon(ink, triangle);
-            }
+            Ui.DrawFlaminGifMark(g, new Rectangle(0, 0, Width, Height));
         }
     }
 }

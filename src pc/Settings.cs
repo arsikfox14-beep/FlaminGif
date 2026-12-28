@@ -125,7 +125,7 @@ namespace FlaminGif
                 DrawSwatch(g, new Rectangle(x + Ui.P(38), y, d, d), SwatchAccent, Ui.Border);
             }
 
-            Ui.Write(g, Title, Ui.Small,
+            Ui.Write(g, Loc.T(Title), Ui.Small,
                 new Rectangle(Ui.P(14), Ui.P(34), Width - Ui.P(28), Ui.P(18)),
                 Active ? Ui.Text : Ui.Muted, Ui.LeftMid);
         }
@@ -157,11 +157,12 @@ namespace FlaminGif
         private readonly ThemeTile gamesenseTile;
         private readonly ThemeTile sakuraTile;
         private readonly ThemeTile summerTile;
-        private readonly ThemeTile flaminGifTile;
         private PillButton updateButton;
         private Label updateStatus;
         private PillButton customButton;
         private PillButton customDeleteButton;
+        private PillButton ruButton;
+        private PillButton enButton;
         private ContextMenuStrip customMenu;
         private bool checking;
 
@@ -191,15 +192,15 @@ namespace FlaminGif
             autoTile.SwatchCard = Color.FromArgb(14, 14, 15);
             ThemeKind seasonal = Ui.SeasonalTheme(DateTime.Now);
             autoTile.SwatchAccent = seasonal == ThemeKind.Halloween
-                ? Color.FromArgb(255, 140, 66)
+                ? Color.FromArgb(255, 151, 59)
                 : seasonal == ThemeKind.NewYear
-                    ? Color.FromArgb(126, 200, 255)
+                    ? Color.FromArgb(112, 211, 255)
                     : seasonal == ThemeKind.Gta6
                         ? Color.FromArgb(255, 79, 163)
                         : seasonal == ThemeKind.Sakura
-                            ? Color.FromArgb(238, 138, 163)
+                            ? Color.FromArgb(211, 91, 133)
                             : seasonal == ThemeKind.Summer
-                                ? Color.FromArgb(255, 154, 74)
+                                ? Color.FromArgb(255, 145, 103)
                                 : Color.FromArgb(126, 126, 132);
             autoTile.SetBounds(Ui.P(24), Ui.P(62), Ui.P(89), Ui.P(58));
             autoTile.Click += delegate { Choose("auto"); };
@@ -222,17 +223,17 @@ namespace FlaminGif
             Controls.Add(darkTile);
 
             newYearTile = MakeTile("newyear", "Снежная");
-            newYearTile.SwatchBg = Color.FromArgb(9, 21, 38);
-            newYearTile.SwatchCard = Color.FromArgb(16, 34, 56);
-            newYearTile.SwatchAccent = Color.FromArgb(126, 200, 255);
+            newYearTile.SwatchBg = Color.FromArgb(9, 18, 38);
+            newYearTile.SwatchCard = Color.FromArgb(17, 31, 56);
+            newYearTile.SwatchAccent = Color.FromArgb(112, 211, 255);
             newYearTile.SetBounds(Ui.P(315), Ui.P(62), Ui.P(89), Ui.P(58));
             newYearTile.Click += delegate { Choose("newyear"); };
             Controls.Add(newYearTile);
 
             halloweenTile = MakeTile("halloween", "Хэллоуин");
-            halloweenTile.SwatchBg = Color.FromArgb(18, 12, 24);
-            halloweenTile.SwatchCard = Color.FromArgb(29, 19, 38);
-            halloweenTile.SwatchAccent = Color.FromArgb(255, 140, 66);
+            halloweenTile.SwatchBg = Color.FromArgb(17, 13, 25);
+            halloweenTile.SwatchCard = Color.FromArgb(31, 23, 42);
+            halloweenTile.SwatchAccent = Color.FromArgb(255, 151, 59);
             halloweenTile.SetBounds(Ui.P(24), Ui.P(126), Ui.P(89), Ui.P(58));
             halloweenTile.Click += delegate { Choose("halloween"); };
             Controls.Add(halloweenTile);
@@ -254,28 +255,20 @@ namespace FlaminGif
             Controls.Add(gamesenseTile);
 
             sakuraTile = MakeTile("sakura", "Сакура");
-            sakuraTile.SwatchBg = Color.FromArgb(26, 17, 21);
-            sakuraTile.SwatchCard = Color.FromArgb(39, 26, 32);
-            sakuraTile.SwatchAccent = Color.FromArgb(238, 138, 163);
+            sakuraTile.SwatchBg = Color.FromArgb(246, 231, 239);
+            sakuraTile.SwatchCard = Color.FromArgb(255, 248, 250);
+            sakuraTile.SwatchAccent = Color.FromArgb(211, 91, 133);
             sakuraTile.SetBounds(Ui.P(315), Ui.P(126), Ui.P(89), Ui.P(58));
             sakuraTile.Click += delegate { Choose("sakura"); };
             Controls.Add(sakuraTile);
 
             summerTile = MakeTile("summer", "Лето");
-            summerTile.SwatchBg = Color.FromArgb(28, 19, 15);
-            summerTile.SwatchCard = Color.FromArgb(41, 29, 22);
-            summerTile.SwatchAccent = Color.FromArgb(255, 154, 74);
+            summerTile.SwatchBg = Color.FromArgb(31, 31, 55);
+            summerTile.SwatchCard = Color.FromArgb(43, 38, 57);
+            summerTile.SwatchAccent = Color.FromArgb(255, 145, 103);
             summerTile.SetBounds(Ui.P(24), Ui.P(190), Ui.P(89), Ui.P(58));
             summerTile.Click += delegate { Choose("summer"); };
             Controls.Add(summerTile);
-
-            flaminGifTile = MakeTile("flamingif", "FlaminGif");
-            flaminGifTile.SwatchBg = Color.FromArgb(19, 17, 9);
-            flaminGifTile.SwatchCard = Color.FromArgb(31, 27, 14);
-            flaminGifTile.SwatchAccent = Color.FromArgb(232, 201, 83);
-            flaminGifTile.SetBounds(Ui.P(121), Ui.P(190), Ui.P(89), Ui.P(58));
-            flaminGifTile.Click += delegate { Choose("flamingif"); };
-            Controls.Add(flaminGifTile);
 
             Controls.Add(Lbl("Свои темы", Ui.Small, Ui.Muted, 24, 260, 220, 18));
 
@@ -326,14 +319,14 @@ namespace FlaminGif
 
             Controls.Add(Lbl("Язык интерфейса", Ui.Small, Ui.Muted, 24, 358, 220, 18));
 
-            PillButton ruButton = new PillButton();
+            ruButton = new PillButton();
             ruButton.Text = "Русский";
             ruButton.Font = Ui.Small;
             ruButton.SetBounds(Ui.P(24), Ui.P(380), Ui.P(104), Ui.P(32));
             ruButton.Click += delegate { ChooseLanguage(Loc.Russian); };
             Controls.Add(ruButton);
 
-            PillButton enButton = new PillButton();
+            enButton = new PillButton();
             enButton.Text = "English";
             enButton.Font = Ui.Small;
             enButton.SetBounds(Ui.P(136), Ui.P(380), Ui.P(104), Ui.P(32));
@@ -390,11 +383,13 @@ namespace FlaminGif
         {
             if (Loc.Language == code) return;
             Loc.SaveLanguage(code);
-            if (MessageBox.Show(this, Loc.T("Перезапустить сейчас?"), Program.AppName,
-                MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
-            {
-                Application.Restart();
-            }
+            Loc.TranslateAll();
+            ruButton.Accent = !Loc.IsEnglish;
+            enButton.Accent = Loc.IsEnglish;
+            ruButton.Invalidate();
+            enButton.Invalidate();
+            Ui.ApplyTheme(this);
+            Invalidate(true);
         }
 
         private void RefreshBackgroundStatus(Label label)
@@ -509,7 +504,6 @@ namespace FlaminGif
             gamesenseTile.Active = !Ui.AutoTheme && current == "gamesense";
             sakuraTile.Active = !Ui.AutoTheme && current == "sakura";
             summerTile.Active = !Ui.AutoTheme && current == "summer";
-            flaminGifTile.Active = !Ui.AutoTheme && current == "flamingif";
 
             if (customButton != null)
             {

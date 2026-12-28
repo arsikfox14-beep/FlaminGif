@@ -12,6 +12,7 @@ namespace FlaminGif
 {
     internal enum IconKind
     {
+        Convert,
         Gamepad,
         Mouse,
         Editor,
@@ -124,6 +125,7 @@ namespace FlaminGif
     {
         public readonly IconKind Kind;
         public bool Badge;
+        public bool Active;
 
         private bool hover;
         private bool down;
@@ -176,9 +178,9 @@ namespace FlaminGif
             g.SmoothingMode = SmoothingMode.AntiAlias;
 
             Rectangle r = new Rectangle(0, 0, Width - 1, Height - 1);
-            Color fill = !Enabled ? Ui.Track : (hover ? Ui.Track : Ui.Card);
-            Color border = !Enabled ? Ui.Border : (hover ? Ui.BorderStrong : Ui.Border);
-            Color ink = !Enabled ? Ui.Faint : (hover ? Ui.Text : Ui.Muted);
+            Color fill = Active ? Ui.AccentSoft : (!Enabled ? Ui.Track : (hover ? Ui.Track : Ui.Card));
+            Color border = Active ? Ui.Accent : (!Enabled ? Ui.Border : (hover ? Ui.BorderStrong : Ui.Border));
+            Color ink = Active ? Ui.Accent : (!Enabled ? Ui.Faint : (hover ? Ui.Text : Ui.Muted));
             if (down && Enabled) fill = Ui.AccentSoft;
 
             Ui.FillRound(g, r, Ui.P(9), fill);
@@ -194,7 +196,23 @@ namespace FlaminGif
                 pen.StartCap = LineCap.Round;
                 pen.EndCap = LineCap.Round;
 
-                if (Kind == IconKind.Gamepad)
+                if (Kind == IconKind.Convert)
+                {
+                    float w = unit * 2.0f;
+                    float h = unit * 1.35f;
+                    Rectangle frame = Rectangle.Round(new RectangleF(
+                        cx - w / 2f, cy - h / 2f, w, h));
+                    using (GraphicsPath path = Ui.Round(frame, Math.Max(3, (int)(h * 0.22f))))
+                        g.DrawPath(pen, path);
+                    PointF[] play = new PointF[]
+                    {
+                        new PointF(cx - unit * 0.22f, cy - unit * 0.38f),
+                        new PointF(cx - unit * 0.22f, cy + unit * 0.38f),
+                        new PointF(cx + unit * 0.44f, cy)
+                    };
+                    using (SolidBrush brush = new SolidBrush(ink)) g.FillPolygon(brush, play);
+                }
+                else if (Kind == IconKind.Gamepad)
                 {
                     float w = unit * 2.15f;
                     float h = unit * 1.15f;
@@ -626,12 +644,12 @@ namespace FlaminGif
             int tx = box + Ui.P(10);
             if (Subtitle.Length > 0)
             {
-                Ui.Write(g, Title, Ui.Base, new Rectangle(tx, Ui.P(-1), Width - tx, Ui.P(20)), Ui.Text, Ui.LeftMid);
-                Ui.Write(g, Subtitle, Ui.Tiny, new Rectangle(tx, Ui.P(18), Width - tx, Ui.P(16)), Ui.Faint, Ui.LeftMid);
+                Ui.Write(g, Loc.T(Title), Ui.Base, new Rectangle(tx, Ui.P(-1), Width - tx, Ui.P(20)), Ui.Text, Ui.LeftMid);
+                Ui.Write(g, Loc.T(Subtitle), Ui.Tiny, new Rectangle(tx, Ui.P(18), Width - tx, Ui.P(16)), Ui.Faint, Ui.LeftMid);
             }
             else
             {
-                Ui.Write(g, Title, Ui.Base, new Rectangle(tx, 0, Width - tx, Height), Ui.Text, Ui.LeftMid);
+                Ui.Write(g, Loc.T(Title), Ui.Base, new Rectangle(tx, 0, Width - tx, Height), Ui.Text, Ui.LeftMid);
             }
         }
     }

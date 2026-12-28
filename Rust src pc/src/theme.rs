@@ -11,12 +11,11 @@ pub enum ThemeKind {
     Summer,
     Gta6,
     Gamesense,
-    FlaminGif,
     Custom,
 }
 
 impl ThemeKind {
-    pub const ALL: [ThemeKind; 11] = [
+    pub const ALL: [ThemeKind; 10] = [
         ThemeKind::Auto,
         ThemeKind::Light,
         ThemeKind::Dark,
@@ -26,7 +25,6 @@ impl ThemeKind {
         ThemeKind::Summer,
         ThemeKind::Gta6,
         ThemeKind::Gamesense,
-        ThemeKind::FlaminGif,
         ThemeKind::Custom,
     ];
 
@@ -41,7 +39,6 @@ impl ThemeKind {
             ThemeKind::Summer => "summer",
             ThemeKind::Gta6 => "gta6",
             ThemeKind::Gamesense => "gamesense",
-            ThemeKind::FlaminGif => "flamingif",
             ThemeKind::Custom => "custom",
         }
     }
@@ -66,8 +63,6 @@ impl ThemeKind {
             (ThemeKind::Gta6, true) => "GTA 6",
             (ThemeKind::Gamesense, false) => "Gamesense",
             (ThemeKind::Gamesense, true) => "Gamesense",
-            (ThemeKind::FlaminGif, false) => "FlaminGif",
-            (ThemeKind::FlaminGif, true) => "FlaminGif",
             (ThemeKind::Custom, false) => "Своя",
             (ThemeKind::Custom, true) => "Custom",
         }
@@ -83,7 +78,8 @@ impl ThemeKind {
             "summer" | "leto" => ThemeKind::Summer,
             "gta6" | "gta" | "gta-6" => ThemeKind::Gta6,
             "gamesense" => ThemeKind::Gamesense,
-            "flamingif" | "backrooms" => ThemeKind::FlaminGif,
+            // Старая тема Backrooms/FlaminGif удалена — сохранённый ключ даёт тёмную.
+            "flamingif" | "backrooms" | "backroom" => ThemeKind::Dark,
             "custom" => ThemeKind::Custom,
             _ => ThemeKind::Auto,
         }
@@ -251,22 +247,6 @@ impl Palette {
                 ok: c(88, 178, 124),
                 err: c(232, 96, 96),
                 on_accent: c(10, 12, 10),
-                is_dark: true,
-            },
-            ThemeKind::FlaminGif => Palette {
-                bg: c(19, 17, 9),
-                bg2: c(16, 14, 7),
-                card: c(31, 27, 14),
-                card2: c(38, 32, 15),
-                line: c(55, 48, 26),
-                text: c(244, 237, 203),
-                muted: c(198, 184, 143),
-                muted2: c(146, 133, 97),
-                accent: c(232, 201, 83),
-                accent2: c(198, 167, 54),
-                ok: c(150, 200, 120),
-                err: c(232, 110, 94),
-                on_accent: c(28, 24, 9),
                 is_dark: true,
             },
             ThemeKind::Custom => {
