@@ -861,7 +861,7 @@ impl eframe::App for App {
                 ui.horizontal(|ui| {
                     ui.add_space(24.0);
                     let (logo_rect, _) = ui.allocate_exact_size(Vec2::splat(42.0), Sense::hover());
-                    decor::draw_logo(ui.painter(), logo_rect, effective_theme, &self.palette);
+                    decor::draw_logo(ui.painter(), logo_rect);
                     ui.add_space(8.0);
                     ui.vertical(|ui| {
                         ui.label(RichText::new("FlaminGif").size(22.0).strong().color(self.palette.text));

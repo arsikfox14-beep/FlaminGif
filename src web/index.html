@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0e1116">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20256%20256%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23192452%22%2F%3E%3Cstop%20offset%3D%22.56%22%20stop-color%3D%22%233B3175%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23692B6B%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20x%3D%228%22%20y%3D%228%22%20width%3D%22240%22%20height%3D%22240%22%20rx%3D%2258%22%20fill%3D%22url(%23g)%22%2F%3E%3Cpath%20d%3D%22M58.214%2095.458%20A77%2077%200%200%201%20196.607%2093.043%22%20fill%3D%22none%22%20stroke%3D%22%235CE5E8%22%20stroke-width%3D%2213%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M197.786%20160.542%20A77%2077%200%200%201%2059.392%20162.957%22%20fill%3D%22none%22%20stroke%3D%22%23FF74BE%22%20stroke-width%3D%2213%22%20stroke-linecap%3D%22round%22%2F%3E%3Crect%20x%3D%2272%22%20y%3D%22108%22%20width%3D%22112%22%20height%3D%2256%22%20rx%3D%2210%22%20fill%3D%22%23F5F2FA%22%2F%3E%3Crect%20x%3D%2294%22%20y%3D%22119%22%20width%3D%2218%22%20height%3D%2234%22%20rx%3D%224%22%20fill%3D%22%2335C9CA%22%2F%3E%3Crect%20x%3D%22118%22%20y%3D%22119%22%20width%3D%2218%22%20height%3D%2234%22%20rx%3D%224%22%20fill%3D%22%239D6FE2%22%2F%3E%3Crect%20x%3D%22142%22%20y%3D%22119%22%20width%3D%2218%22%20height%3D%2234%22%20rx%3D%224%22%20fill%3D%22%23F57599%22%2F%3E%3C%2Fsvg%3E">
 <title>FlaminGif — видео и картинки в GIF</title>
 <style>
   :root {
@@ -141,9 +142,6 @@
     from { background-position: 0 0; }
     to { background-position: 200% 0; }
   }
-  html[data-theme="gta6"] .mark {
-    background: linear-gradient(135deg,#605cf0,#ff4fa3,#ff9e42); color: #fff;
-  }
   html[data-theme="gta6"] button.primary {
     background: linear-gradient(90deg,#605cf0,#9630f5,#ff4fa3,#ff7a54,#ff9e42);
     border-color: transparent; color: #fff;
@@ -153,9 +151,6 @@
       linear-gradient(100deg, rgba(8,6,12,.88) 0%, rgba(8,6,12,.42) 55%, rgba(255,79,163,.24) 100%),
       linear-gradient(90deg,#605cf0,#9630f5,#ff4fa3,#ff7a54,#ff9e42);
     border-color: rgba(255,79,163,.55);
-  }
-  html[data-theme="gamesense"] .mark {
-    background: var(--accent); color: #0a0d0a;
   }
   html[data-theme="gamesense"] button.primary {
     background: linear-gradient(180deg,#6fce92,#4aa46e);
@@ -169,8 +164,6 @@
   html[data-theme="gamesense"] .preview-box {
     border-radius: 5px;
   }
-  html[data-theme="snow"] .mark { background: var(--accent); color: #071426; }
-  html[data-theme="halloween"] .mark { background: var(--accent); color: #1a0f08; }
   html[data-theme="sakura"] {
     --bg: #1a1115;
     --bg2: #21161b;
@@ -222,12 +215,6 @@
     display: block;
     background: linear-gradient(90deg, transparent, rgba(255,154,74,.95), rgba(255,210,120,.6), transparent);
   }
-  html[data-theme="sakura"] .mark {
-    background: linear-gradient(135deg,#f3a2b8,#d46d89); color: #2b1520;
-  }
-  html[data-theme="summer"] .mark {
-    background: linear-gradient(135deg,#ffb15e,#e27c30); color: #2b1708;
-  }
   html[data-theme="sakura"] button.primary {
     background: linear-gradient(180deg,#ee8aa3,#d46d89);
     border-color: transparent; color: #2b1520;
@@ -269,12 +256,11 @@
     display: flex; align-items: center; gap: 12px; padding: 6px 2px 18px;
   }
   .mark {
-    width: 46px; height: 46px; flex: 0 0 46px; border-radius: 13px;
-    background: var(--text); color: var(--bg);
+    width: 46px; height: 46px; flex: 0 0 46px;
     display: flex; align-items: center; justify-content: center;
-    box-shadow: var(--shadow);
+    filter: drop-shadow(0 8px 18px rgba(0,0,0,.28));
   }
-  .mark svg { width: 24px; height: 24px; display: block; }
+  .mark svg { width: 46px; height: 46px; display: block; }
   .brand h1 { margin: 0; font-size: 22px; letter-spacing: -.02em; line-height: 1.1; }
   .brand p { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; }
   .top .spacer { flex: 1 1 auto; }
@@ -438,7 +424,22 @@
 <div class="wrap">
   <header class="top">
     <div class="mark" aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none"><path d="M8 5.5v13l11-6.5-11-6.5Z" fill="currentColor"/></svg>
+<svg viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="fgMarkGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#192452"/>
+            <stop offset=".56" stop-color="#3B3175"/>
+            <stop offset="1" stop-color="#692B6B"/>
+          </linearGradient>
+        </defs>
+        <rect x="8" y="8" width="240" height="240" rx="58" fill="url(#fgMarkGrad)"/>
+        <path d="M58.214 95.458 A77 77 0 0 1 196.607 93.043" fill="none" stroke="#5CE5E8" stroke-width="13" stroke-linecap="round"/>
+        <path d="M197.786 160.542 A77 77 0 0 1 59.392 162.957" fill="none" stroke="#FF74BE" stroke-width="13" stroke-linecap="round"/>
+        <rect x="72" y="108" width="112" height="56" rx="10" fill="#F5F2FA"/>
+        <rect x="94" y="119" width="18" height="34" rx="4" fill="#35C9CA"/>
+        <rect x="118" y="119" width="18" height="34" rx="4" fill="#9D6FE2"/>
+        <rect x="142" y="119" width="18" height="34" rx="4" fill="#F57599"/>
+      </svg>
     </div>
     <div class="brand">
       <h1>FlaminGif</h1>

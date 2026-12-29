@@ -564,58 +564,64 @@ pub fn draw_card(painter: &egui::Painter, card: Rect, theme: ThemeKind, p: &Pale
     }
 }
 
-pub fn draw_logo(painter: &egui::Painter, rect: Rect, theme: ThemeKind, p: &Palette) {
-    let r = rect.shrink(1.0);
-    let radius = 10.0;
-    let badge = if theme == ThemeKind::Halloween {
-        p.card2
-    } else {
-        p.accent
-    };
-    if theme == ThemeKind::Gta6 {
-        gradient_round_shape(
-            painter,
-            r,
-            radius,
-            Color32::from_rgb(96, 92, 240),
-            Color32::from_rgb(255, 79, 163),
-            Color32::from_rgb(255, 158, 66),
-            Color32::from_rgb(150, 48, 245),
-        );
-    } else {
-        painter.rect_filled(r, radius, badge);
+pub fn draw_logo(painter: &egui::Painter, rect: Rect) {
+    let k = rect.width().min(rect.height()) / 256.0;
+    if k <= 0.0 {
+        return;
     }
-    let center = r.center();
-    match theme {
-        ThemeKind::Snow => snowflake(painter, center, r.width() * 0.30, p.on_accent, 1.6),
-        ThemeKind::Halloween => pumpkin(
-            painter,
-            Rect::from_center_size(center, Vec2::new(r.width() * 0.64, r.height() * 0.52)),
-            p.accent,
-            p.card2,
-        ),
-        ThemeKind::Sakura => blossom(
-            painter,
-            center,
-            r.width() * 0.30,
-            Color32::from_rgb(255, 250, 252),
-            Color32::from_rgb(255, 224, 140),
-        ),
-        ThemeKind::Summer => sun(painter, center, r.width() * 0.21, Color32::from_rgb(255, 248, 238)),
-        _ => {
-            // Как в Windows-версии: крупный треугольник, смещённый вправо.
-            let w = r.width();
-            let h = r.height();
-            painter.add(egui::Shape::convex_polygon(
-                vec![
-                    Pos2::new(r.left() + w * 0.40, r.top() + h * 0.29),
-                    Pos2::new(r.left() + w * 0.40, r.top() + h * 0.71),
-                    Pos2::new(r.left() + w * 0.72, r.top() + h * 0.50),
-                ],
-                p.on_accent,
-                Stroke::NONE,
+    let left = rect.center().x - 128.0 * k;
+    let top = rect.center().y - 128.0 * k;
+    let map = |x: f32, y: f32| Pos2::new(left + x * k, top + y * k);
+
+    let tile = Rect::from_min_max(map(8.0, 8.0), map(248.0, 248.0));
+    let edge = Color32::from_rgb(55, 48, 113);
+    gradient_round_shape(
+        painter,
+        tile,
+        58.0 * k,
+        Color32::from_rgb(25, 36, 82),
+        edge,
+        Color32::from_rgb(105, 43, 107),
+        edge,
+    );
+
+    let draw_arc = |start_deg: f32, sweep_deg: f32, color: Color32| {
+        let width = 13.0 * k;
+        let radius = 77.0 * k;
+        let center = map(128.0, 128.0);
+        let segments = 32;
+        let mut points = Vec::with_capacity(segments + 1);
+        for i in 0..=segments {
+            let angle = (start_deg + sweep_deg * i as f32 / segments as f32).to_radians();
+            points.push(Pos2::new(
+                center.x + radius * angle.cos(),
+                center.y + radius * angle.sin(),
             ));
         }
+        let cap = width * 0.5;
+        painter.circle_filled(points[0], cap, color);
+        painter.circle_filled(*points.last().unwrap(), cap, color);
+        painter.add(egui::Shape::line(points, Stroke::new(width, color)));
+    };
+    draw_arc(205.0, 128.0, Color32::from_rgb(92, 229, 232));
+    draw_arc(25.0, 128.0, Color32::from_rgb(255, 116, 190));
+
+    painter.rect_filled(
+        Rect::from_min_max(map(72.0, 108.0), map(184.0, 164.0)),
+        10.0 * k,
+        Color32::from_rgb(245, 242, 250),
+    );
+    let cells = [
+        (94.0, Color32::from_rgb(53, 201, 202)),
+        (118.0, Color32::from_rgb(157, 111, 226)),
+        (142.0, Color32::from_rgb(245, 117, 153)),
+    ];
+    for (x, color) in cells {
+        painter.rect_filled(
+            Rect::from_min_max(map(x, 119.0), map(x + 18.0, 153.0)),
+            4.0 * k,
+            color,
+        );
     }
 }
 

@@ -833,12 +833,29 @@ namespace FlaminGif
             }
         }
 
+        private static GraphicsPath RoundF(RectangleF rect, float radius)
+        {
+            GraphicsPath path = new GraphicsPath();
+            float d = Math.Max(1f, radius * 2f);
+            path.AddArc(rect.X, rect.Y, d, d, 180f, 90f);
+            path.AddArc(rect.Right - d, rect.Y, d, d, 270f, 90f);
+            path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0f, 90f);
+            path.AddArc(rect.X, rect.Bottom - d, d, d, 90f, 90f);
+            path.CloseFigure();
+            return path;
+        }
+
         public static void DrawFlaminGifMark(Graphics g, Rectangle bounds)
         {
             if (bounds.Width < 4 || bounds.Height < 4) return;
-            using (GraphicsPath tile = Round(bounds, Math.Max(2, bounds.Width / 4)))
-            using (LinearGradientBrush bg = new LinearGradientBrush(bounds,
-                Color.FromArgb(26, 34, 78), Color.FromArgb(89, 39, 101), 45f))
+            float s = Math.Min(bounds.Width, bounds.Height) / 256f;
+            float ox = bounds.X + (bounds.Width - s * 256f) / 2f;
+            float oy = bounds.Y + (bounds.Height - s * 256f) / 2f;
+
+            RectangleF tileRect = new RectangleF(ox + 8f * s, oy + 8f * s, 240f * s, 240f * s);
+            using (GraphicsPath tile = RoundF(tileRect, 58f * s))
+            using (LinearGradientBrush bg = new LinearGradientBrush(tileRect,
+                Color.FromArgb(25, 36, 82), Color.FromArgb(105, 43, 107), 45f))
             {
                 ColorBlend blend = new ColorBlend(3);
                 blend.Colors = new Color[]
@@ -850,71 +867,39 @@ namespace FlaminGif
                 blend.Positions = new float[] { 0f, 0.56f, 1f };
                 bg.InterpolationColors = blend;
                 g.FillPath(bg, tile);
+            }
 
-                float s = Math.Min(bounds.Width, bounds.Height);
-                float ox = bounds.X;
-                float oy = bounds.Y;
-                RectangleF orbitRect = new RectangleF(ox + s * 0.20f, oy + s * 0.20f,
-                    s * 0.60f, s * 0.60f);
-                using (GraphicsPath orbitA = new GraphicsPath())
-                using (GraphicsPath orbitB = new GraphicsPath())
-                using (Pen aqua = new Pen(Color.FromArgb(92, 229, 232), Math.Max(1.5f, s * 0.052f)))
-                using (Pen pink = new Pen(Color.FromArgb(255, 116, 190), Math.Max(1.5f, s * 0.052f)))
-                {
-                    aqua.StartCap = LineCap.Round; aqua.EndCap = LineCap.Round;
-                    pink.StartCap = LineCap.Round; pink.EndCap = LineCap.Round;
-                    orbitA.AddArc(orbitRect, 205f, 128f);
-                    orbitB.AddArc(orbitRect, 25f, 128f);
-                    g.DrawPath(aqua, orbitA);
-                    g.DrawPath(pink, orbitB);
-                }
+            RectangleF orbit = new RectangleF(ox + 51f * s, oy + 51f * s, 154f * s, 154f * s);
+            using (GraphicsPath arcA = new GraphicsPath())
+            using (GraphicsPath arcB = new GraphicsPath())
+            using (Pen aqua = new Pen(Color.FromArgb(92, 229, 232), 13f * s))
+            using (Pen pink = new Pen(Color.FromArgb(255, 116, 190), 13f * s))
+            {
+                aqua.StartCap = LineCap.Round; aqua.EndCap = LineCap.Round;
+                pink.StartCap = LineCap.Round; pink.EndCap = LineCap.Round;
+                arcA.AddArc(orbit, 205f, 128f);
+                arcB.AddArc(orbit, 25f, 128f);
+                g.DrawPath(aqua, arcA);
+                g.DrawPath(pink, arcB);
+            }
 
-                PointF[] arrowA = new PointF[]
-                {
-                    new PointF(ox + s * 0.78f, oy + s * 0.28f),
-                    new PointF(ox + s * 0.70f, oy + s * 0.28f),
-                    new PointF(ox + s * 0.75f, oy + s * 0.35f)
-                };
-                PointF[] arrowB = new PointF[]
-                {
-                    new PointF(ox + s * 0.22f, oy + s * 0.72f),
-                    new PointF(ox + s * 0.30f, oy + s * 0.72f),
-                    new PointF(ox + s * 0.25f, oy + s * 0.65f)
-                };
-                using (SolidBrush a = new SolidBrush(Color.FromArgb(92, 229, 232)))
-                using (SolidBrush b = new SolidBrush(Color.FromArgb(255, 116, 190)))
-                {
-                    g.FillPolygon(a, arrowA);
-                    g.FillPolygon(b, arrowB);
-                }
+            using (GraphicsPath frame = RoundF(new RectangleF(ox + 72f * s, oy + 108f * s,
+                112f * s, 56f * s), 10f * s))
+            using (SolidBrush face = new SolidBrush(Color.FromArgb(245, 242, 250)))
+                g.FillPath(face, frame);
 
-                RectangleF strip = new RectangleF(ox + s * 0.28f, oy + s * 0.39f,
-                    s * 0.44f, s * 0.22f);
-                using (GraphicsPath frame = Round(Rectangle.Round(strip), Math.Max(1, (int)(s * 0.04f))))
-                using (SolidBrush face = new SolidBrush(Color.FromArgb(245, 242, 250)))
-                using (Pen outline = new Pen(Color.FromArgb(36, 29, 66), Math.Max(1f, s * 0.012f)))
-                {
-                    g.FillPath(face, frame);
-                    g.DrawPath(outline, frame);
-                }
-                float gap = s * 0.025f;
-                float cellW = s * 0.105f;
-                float cellH = s * 0.13f;
-                float cellY = oy + s * 0.435f;
-                Color[] cells = new Color[]
-                {
-                    Color.FromArgb(53, 201, 202),
-                    Color.FromArgb(157, 111, 226),
-                    Color.FromArgb(245, 117, 153)
-                };
-                for (int i = 0; i < cells.Length; i++)
-                {
-                    Rectangle cell = new Rectangle((int)(ox + s * 0.37f + i * (cellW + gap)),
-                        (int)cellY, (int)cellW, (int)cellH);
-                    using (GraphicsPath tileCell = Round(cell, Math.Max(1, (int)(s * 0.018f))))
-                    using (SolidBrush brush = new SolidBrush(cells[i]))
-                        g.FillPath(brush, tileCell);
-                }
+            Color[] cells = new Color[]
+            {
+                Color.FromArgb(53, 201, 202),
+                Color.FromArgb(157, 111, 226),
+                Color.FromArgb(245, 117, 153)
+            };
+            for (int i = 0; i < cells.Length; i++)
+            {
+                using (GraphicsPath cell = RoundF(new RectangleF(
+                    ox + (94f + i * 24f) * s, oy + 119f * s, 18f * s, 34f * s), 4f * s))
+                using (SolidBrush brush = new SolidBrush(cells[i]))
+                    g.FillPath(brush, cell);
             }
         }
 
