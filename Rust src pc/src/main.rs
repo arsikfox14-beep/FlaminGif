@@ -767,7 +767,7 @@ fn show_credits(ctx: &egui::Context, palette: &Palette, open: &mut bool, lang_en
         .show(ctx, |ui| {
             ui.label(RichText::new("FlaminGif · Rust OBT").strong().color(palette.text));
             ui.add_space(6.0);
-            ui.label(RichText::new("Coder: deepseek v4.1 flash 1017, arsikfox14").color(palette.muted));
+            ui.label(RichText::new("Coder: deepseek v4.1 flash, arsikfox14").color(palette.muted));
             ui.label(RichText::new("Alpha-tester: dismasdismavich").color(palette.muted));
             ui.label(RichText::new("Beta-tester: sosiska_0, d.i.0, fagy0gurt").color(palette.muted));
             ui.label(RichText::new("Donaters: none").color(palette.muted));

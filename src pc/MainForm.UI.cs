@@ -166,7 +166,7 @@ namespace FlaminGif
             sidebar.Controls.Add(bellButton);
 
             infoBadge = new InfoBadge();
-            infoBadge.InfoText = "Coder: ChatGPT 6 Luna, arsikfox14\n" +
+            infoBadge.InfoText = "Coder: deepseek v4.1 flash, arsikfox14\n" +
                 "Alpha-tester: dismasdismavich\nBeta-tester: ?\nDonaters: ?";
             infoBadge.SetBounds(Ui.P(23), ClientSize.Height - Ui.P(32), Ui.P(22), Ui.P(22));
             infoBadge.Anchor = AnchorStyles.Left | AnchorStyles.Bottom;
